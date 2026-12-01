@@ -2,6 +2,8 @@ import { Navbar } from "./_components/navbar";
 import { OrgSidebar } from "./_components/org-sidebar";
 import { Sidebar } from "./_components/sidebar";
 
+export const instant = false;
+
 interface DashboardLayoutProps {
   children: React.ReactNode;
 }
