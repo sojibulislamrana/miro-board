@@ -6,13 +6,15 @@ import { Plus } from "lucide-react";
 export const InviteButton = () => {
   return (
     <Dialog>
-      <DialogTrigger>
-        <Button variant="outline">
+      <DialogTrigger
+        render={
+          <Button variant="outline">
           <Plus className="h-4 w-4 mr-2" />
           Invite Members
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="p-0 bg-transparent border-none max-w-[880px]">
+          </Button>
+        }
+      />
+      <DialogContent className="p-0 bg-transparent border-none max-w-220">
         <OrganizationProfile />
       </DialogContent>
     </Dialog>
