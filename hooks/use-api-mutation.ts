@@ -1,21 +1,22 @@
-import { error } from "console";
 import { useMutation } from "convex/react";
+import type {
+  FunctionArgs,
+  FunctionReference,
+  FunctionReturnType,
+} from "convex/server";
 import { useState } from "react";
 
-export const useApiMutation = (mutationFunction: any) => {
+export const useApiMutation = <Mutation extends FunctionReference<"mutation">>(
+  mutationFunction: Mutation,
+) => {
   const [pending, setPending] = useState(false);
-  const apiMutaiton = useMutation(mutationFunction);
+  const apiMutation = useMutation(mutationFunction);
 
-  const mutate = (payload: any) => {
+  const mutate = (payload: FunctionArgs<Mutation>) => {
     setPending(true);
-    return apiMutaiton(payload)
-      .finally(() => setPending(false))
-      .then((result) => {
-        return result;
-      })
-      .catch((error) => {
-        throw error;
-      });
+    return apiMutation(payload).finally(() => setPending(false)) as Promise<
+      FunctionReturnType<Mutation>
+    >;
   };
 
   return {
