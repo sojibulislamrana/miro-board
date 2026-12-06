@@ -6,6 +6,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useOrganization } from "@clerk/nextjs";
 import { useApiMutation } from "@/hooks/use-api-mutation";
+import { toast } from "sonner";
 
 export const EmptyBoard = () => {
   const { organization } = useOrganization();
@@ -16,7 +17,13 @@ export const EmptyBoard = () => {
     mutate({
       orgId: organization.id,
       title: "Untitled",
-    });
+    })
+      .then((id) => {
+        toast.success("New board created!");
+      })
+      .catch(() => {
+        toast.error("Failed to create board");
+      });
   };
   return (
     <div className=" h-full flex flex-col justify-center items-center">
