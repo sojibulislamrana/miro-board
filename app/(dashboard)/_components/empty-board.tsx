@@ -1,7 +1,23 @@
+"use client";
+
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { useOrganization } from "@clerk/nextjs";
+import { useApiMutation } from "@/hooks/use-api-mutation";
 
 export const EmptyBoard = () => {
+  const { organization } = useOrganization();
+  const { mutate, pending } = useApiMutation(api.board.create);
+
+  const onClick = () => {
+    if (!organization) return;
+    mutate({
+      orgId: organization.id,
+      title: "Untitled",
+    });
+  };
   return (
     <div className=" h-full flex flex-col justify-center items-center">
       <Image src="/note.svg" height={140} width={140} alt="empty-search" />
@@ -9,7 +25,11 @@ export const EmptyBoard = () => {
       <p className="text-muted-foreground text-sm mt-2">
         Try creating your first board
       </p>
-      <Button size="lg" className="p-4 mt-6">Create Board</Button>
+      <div className="mt-6">
+        <Button disabled={pending} size="lg" onClick={onClick}>
+          Create Board
+        </Button>
+      </div>
     </div>
   );
 };
