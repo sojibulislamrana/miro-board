@@ -10,12 +10,12 @@ interface DashboardLayoutProps {
 
 const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   return (
-    <main className="h-full">
+    <main className="min-h-screen">
       <Sidebar />
-      <div className="pl-15 h-full">
-        <div className="flex gap-x-3 h-full">
+      <div className="min-h-screen pl-15">
+        <div className="flex min-h-screen gap-x-3">
           <OrgSidebar />
-          <div className="h-full flex-1">
+          <div className="min-w-0 flex-1">
             <Navbar />
             {children}
           </div>

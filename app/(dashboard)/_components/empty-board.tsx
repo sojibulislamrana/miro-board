@@ -1,41 +1,25 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import Image from "next/image";
-import { api } from "@/convex/_generated/api";
 import { useOrganization } from "@clerk/nextjs";
-import { useApiMutation } from "@/hooks/use-api-mutation";
-import { toast } from "sonner";
+import { CreateBoardDialog } from "./create-board-dialog";
 
 export const EmptyBoard = () => {
   const { organization } = useOrganization();
-  const { mutate, pending } = useApiMutation(api.board.create);
-
-  const onClick = () => {
-    if (!organization) return;
-    mutate({
-      orgId: organization.id,
-      title: "Untitled",
-    })
-      .then(() => {
-        toast.success("New board created!");
-      })
-      .catch(() => {
-        toast.error("Failed to create board");
-      });
-  };
   return (
-    <div className=" h-full flex flex-col justify-center items-center">
+    <div className="flex h-full flex-col items-center justify-center px-4 text-center">
       <Image src="/note.svg" height={140} width={140} alt="empty-search" />
       <h2 className="text-2xl font-semibold mt-6">No board found!</h2>
       <p className="text-muted-foreground text-sm mt-2">
         Try creating your first board
       </p>
-      <div className="mt-6">
-        <Button disabled={pending} size="lg" onClick={onClick}>
-          Create Board
-        </Button>
-      </div>
+      {organization && (
+        <div className="mt-6">
+          <CreateBoardDialog orgId={organization.id} variant="default" className="h-10 px-5">
+            Create board
+          </CreateBoardDialog>
+        </div>
+      )}
     </div>
   );
 };

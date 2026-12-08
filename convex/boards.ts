@@ -34,3 +34,15 @@ export const get = query({
       }));
   },
 });
+
+export const getById = query({
+  args: {
+    boardId: v.id("boards"),
+  },
+  handler: async (ctx, { boardId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    return await ctx.db.get(boardId);
+  },
+});

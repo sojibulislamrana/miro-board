@@ -16,7 +16,7 @@ const DashboardPage = ({ searchParams }: DashboardPageProps) => {
   const { organization } = useOrganization();
   const query = use(searchParams);
   return (
-    <div className=" h-[calc(100%-80px)] p-6">
+    <div className="min-h-[calc(100dvh-80px)] p-4 sm:p-6">
       {!organization ? (
         <EmptyOrg />
       ) : (
