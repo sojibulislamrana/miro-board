@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Star } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useApiMutation } from "@/hooks/use-api-mutation";
 import { Overlay } from "./overlay";
 import { BoardCardFooter } from "./footer";
 import { BoardCardActions } from "./actions";
@@ -15,6 +17,7 @@ interface BoardCardProps {
   authorName: string;
   authorId: string;
   currentUserId?: string;
+  isFavorite: boolean;
   createdAt: number;
   imageUrl: string;
 }
@@ -24,9 +27,28 @@ export const BoardCard = ({
   authorName,
   authorId,
   currentUserId,
+  isFavorite,
   createdAt,
   imageUrl,
 }: BoardCardProps) => {
+  const { mutate: favourite, pending: favouriting } = useApiMutation(api.board.favourite);
+  const { mutate: unfavourite, pending: unfavouriting } = useApiMutation(api.board.unfavourite);
+
+  const toggleFavourite = async () => {
+    const toastId = toast.loading(isFavorite ? "Removing from favorites…" : "Adding to favorites…");
+    try {
+      if (isFavorite) {
+        await unfavourite({ boardId: id });
+        toast.success("Removed from favorites", { id: toastId });
+      } else {
+        await favourite({ boardId: id });
+        toast.success("Added to favorites", { id: toastId });
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update favorites", { id: toastId });
+    }
+  };
+
   return (
     <article className="group overflow-hidden rounded-lg border transition-[border-color,box-shadow] duration-500 ease-out group-hover:border-amber-200 group-hover:shadow-xl group-hover:shadow-amber-950/5 motion-reduce:transition-none">
       <div className="relative aspect-100/127 bg-amber-50">
@@ -48,6 +70,9 @@ export const BoardCard = ({
         title={title}
         authorName={authorName}
         isCurrentUser={authorId === currentUserId}
+        isFavorite={isFavorite}
+        favoritePending={favouriting || unfavouriting}
+        onToggleFavorite={toggleFavourite}
         createdAt={createdAt}
       />
     </article>

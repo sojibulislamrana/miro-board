@@ -4,6 +4,7 @@ import { query } from "./_generated/server";
 export const get = query({
   args: {
     orgId: v.string(),
+    favoritesOnly: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
@@ -17,6 +18,19 @@ export const get = query({
       .order("desc")
       .collect();
 
-    return boards;
+    const favorites = await ctx.db
+      .query("userFavorites")
+      .withIndex("by_user_org", (q) =>
+        q.eq("userId", identity.subject).eq("orgId", args.orgId),
+      )
+      .collect();
+    const favoriteBoardIds = new Set(favorites.map(({ boardId }) => boardId));
+
+    return boards
+      .filter((board) => !args.favoritesOnly || favoriteBoardIds.has(board._id))
+      .map((board) => ({
+        ...board,
+        isFavorite: favoriteBoardIds.has(board._id),
+      }));
   },
 });

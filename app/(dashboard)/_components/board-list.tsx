@@ -18,7 +18,10 @@ interface BoardListProps {
 }
 
 export const BoardList = ({ orgId, query }: BoardListProps) => {
-  const data = useQuery(api.boards.get, { orgId });
+  const data = useQuery(api.boards.get, {
+    orgId,
+    favoritesOnly: query.favorites === "true",
+  });
   const { user } = useUser();
 
   if (data === undefined) {
@@ -53,7 +56,7 @@ export const BoardList = ({ orgId, query }: BoardListProps) => {
         {query.favorites ? "Favorites Boards" : "Team Boards"}
       </h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-5 mt-8 pb-10">
-        <NewBoardButton orgId={orgId} />
+        {query.favorites !== "true" && <NewBoardButton orgId={orgId} />}
         {data?.map((board) => (
           <BoardCard
             key={board._id}
@@ -63,6 +66,7 @@ export const BoardList = ({ orgId, query }: BoardListProps) => {
             authorName={board.authorName}
             authorId={board.authorId}
             currentUserId={user?.id}
+            isFavorite={board.isFavorite}
             createdAt={board._creationTime}
           />
         ))}

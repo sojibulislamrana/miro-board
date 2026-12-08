@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 import type { Id } from "@/convex/_generated/dataModel";
+import { Button } from "@/components/ui/button";
 
 interface BoardCardFooterProps {
   id: Id<"boards">;
   title: string;
   authorName: string;
   isCurrentUser: boolean;
+  isFavorite: boolean;
+  favoritePending: boolean;
+  onToggleFavorite: () => void;
   createdAt: number;
 }
 
@@ -34,6 +38,9 @@ export function BoardCardFooter({
   title,
   authorName,
   isCurrentUser,
+  isFavorite,
+  favoritePending,
+  onToggleFavorite,
   createdAt,
 }: BoardCardFooterProps) {
   const normalAuthor = isCurrentUser ? "You" : authorName;
@@ -46,7 +53,21 @@ export function BoardCardFooter({
             {title}
           </Link>
         </h3>
-        <Star className="pointer-events-none absolute right-0 top-0.5 size-4 translate-y-1 fill-amber-400 text-amber-500 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100" aria-hidden="true" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+          aria-pressed={isFavorite}
+          disabled={favoritePending}
+          onClick={onToggleFavorite}
+          className={`absolute -right-1 -top-1 size-7 rounded-full text-muted-foreground transition duration-300 hover:bg-amber-100 hover:text-amber-600 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${isFavorite ? "opacity-100" : "opacity-70"}`}
+        >
+          <Star
+            className={`size-4 transition-transform duration-300 ${isFavorite ? "fill-amber-400 text-amber-500" : ""}`}
+            aria-hidden="true"
+          />
+        </Button>
       </div>
       <div className="relative h-5 overflow-hidden text-sm text-muted-foreground">
         <p className="truncate transition-opacity duration-300 ease-out group-hover:opacity-0 group-focus-visible:opacity-0 motion-reduce:transition-none">

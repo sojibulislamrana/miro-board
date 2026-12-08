@@ -78,6 +78,69 @@ export const remove = mutation({
   },
   handler: async (ctx, { boardId }) => {
     await getEditableBoard(ctx, boardId);
+
+    const favorites = await ctx.db
+      .query("userFavorites")
+      .withIndex("by_board", (q) => q.eq("boardId", boardId))
+      .collect();
+    await Promise.all(favorites.map((favorite) => ctx.db.delete(favorite._id)));
+
     await ctx.db.delete(boardId);
+  },
+});
+
+export const favourite = mutation({
+  args: {
+    boardId: v.id("boards"),
+  },
+  handler: async (ctx, { boardId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    const board = await ctx.db.get(boardId);
+    if (!board) throw new Error("Board not found");
+
+    const existingFavorite = await ctx.db
+      .query("userFavorites")
+      .withIndex("by_user_board_org", (q) =>
+        q
+          .eq("userId", identity.subject)
+          .eq("boardId", boardId)
+          .eq("orgId", board.orgId),
+      )
+      .unique();
+
+    if (existingFavorite) return existingFavorite._id;
+
+    return await ctx.db.insert("userFavorites", {
+      userId: identity.subject,
+      boardId,
+      orgId: board.orgId,
+    });
+  },
+});
+
+export const unfavourite = mutation({
+  args: {
+    boardId: v.id("boards"),
+  },
+  handler: async (ctx, { boardId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    const board = await ctx.db.get(boardId);
+    if (!board) throw new Error("Board not found");
+
+    const existingFavorite = await ctx.db
+      .query("userFavorites")
+      .withIndex("by_user_board_org", (q) =>
+        q
+          .eq("userId", identity.subject)
+          .eq("boardId", boardId)
+          .eq("orgId", board.orgId),
+      )
+      .unique();
+
+    if (existingFavorite) await ctx.db.delete(existingFavorite._id);
   },
 });
