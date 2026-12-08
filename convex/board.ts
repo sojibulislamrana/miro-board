@@ -1,5 +1,19 @@
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { mutation, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+
+async function getEditableBoard(ctx: MutationCtx, boardId: Id<"boards">) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new Error("Unauthorized");
+
+  const board = await ctx.db.get(boardId);
+  if (!board) throw new Error("Board not found");
+  if (board.authorId !== identity.subject) {
+    throw new Error("Only the board creator can change this board");
+  }
+
+  return board;
+}
 
 const images = [
   "/placeholders/1.svg",
@@ -37,5 +51,33 @@ export const create = mutation({
     });
 
     return board;
+  },
+});
+
+export const rename = mutation({
+  args: {
+    boardId: v.id("boards"),
+    title: v.string(),
+  },
+  handler: async (ctx, { boardId, title }) => {
+    await getEditableBoard(ctx, boardId);
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) throw new Error("Board name cannot be empty");
+    if (trimmedTitle.length > 80) {
+      throw new Error("Board name must be 80 characters or fewer");
+    }
+
+    await ctx.db.patch(boardId, { title: trimmedTitle });
+  },
+});
+
+export const remove = mutation({
+  args: {
+    boardId: v.id("boards"),
+  },
+  handler: async (ctx, { boardId }) => {
+    await getEditableBoard(ctx, boardId);
+    await ctx.db.delete(boardId);
   },
 });
