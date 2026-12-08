@@ -1,10 +1,16 @@
-import { BoardContent } from "./canvas";
+import { Room } from "@/components/room";
+import { Canvas } from "./canvas";
+import { Loading } from "./_components/loading";
 
-interface BoardPageProps {
+interface CanvasProps {
   params: Promise<{ boardId: string }>;
 }
 
-export default async function BoardPage({ params }: BoardPageProps) {
+export default async function BoardPage({ params }: CanvasProps) {
   const { boardId } = await params;
-  return <BoardContent boardId={boardId} />;
+  return (
+    <Room roomId={boardId} fallback={<Loading />}>
+      <Canvas boardId={boardId} />
+    </Room>
+  );
 }

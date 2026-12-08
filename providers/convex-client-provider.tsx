@@ -2,6 +2,7 @@
 
 import { ClerkProvider, SignInButton, useAuth } from "@clerk/nextjs";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
+import { LiveblocksProvider } from "@liveblocks/react/suspense";
 import {
   AuthLoading,
   Authenticated,
@@ -26,7 +27,13 @@ export const ConvexClientProvider = ({
   return (
     <ClerkProvider>
       <ConvexProviderWithClerk useAuth={useAuth} client={convex}>
-        <Authenticated>{children}</Authenticated>
+        <Authenticated>
+          <LiveblocksProvider
+            publicApiKey={process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY!}
+          >
+            {children}
+          </LiveblocksProvider>
+        </Authenticated>
 
         <Unauthenticated>
           <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">

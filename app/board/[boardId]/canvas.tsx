@@ -7,11 +7,11 @@ import { Info } from "./_components/info";
 import { Participants } from "./_components/participant";
 import { Toolbar } from "./_components/toolbar";
 
-interface BoardContentProps {
+interface CanvasProps {
   boardId: string;
 }
 
-export function BoardContent({ boardId }: BoardContentProps) {
+export function Canvas({ boardId }: CanvasProps) {
   const board = useQuery(api.boards.getById, {
     boardId: boardId as Id<"boards">,
   });
