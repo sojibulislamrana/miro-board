@@ -1,4 +1,4 @@
-import { BoardContent } from "./board-content";
+import { BoardContent } from "./canvas";
 
 interface BoardPageProps {
   params: Promise<{ boardId: string }>;
