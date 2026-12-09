@@ -6,5 +6,4 @@ A miro clone build in `nextjs`
 
 <Img src="/public/cover.png">
 
-
-3h:10m
+Working on canvas and room authentication
