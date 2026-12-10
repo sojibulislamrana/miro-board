@@ -82,6 +82,6 @@ export function getUserColor(id: string): RgbColor {
   return rgb.map((channel) => Math.round((channel + match) * 255)) as RgbColor;
 }
 
-export function rgbToCss([red, green, blue]: RgbColor) {
+export function rgbToCss([red, green, blue]: readonly [number, number, number]) {
   return `rgb(${red} ${green} ${blue})`;
 }
