@@ -18,18 +18,33 @@ export const PRESET_COLORS = [
   "#ffffff",
 ];
 
+const BORDER_PRESET_COLORS = [
+  "#000000",
+  "#374151",
+  "#6b7280",
+  "#1e3a8a",
+  "#166534",
+  "#7f1d1d",
+  "#581c87",
+  "#78350f",
+  "#334155",
+  "#52525b",
+];
+
 export function PresetColorPicker({
   value,
   onChange,
   label = "Fill color",
+  colors = PRESET_COLORS,
 }: {
   value: string;
   onChange: (color: string) => void;
   label?: string;
+  colors?: readonly string[];
 }) {
   return (
     <div className="flex items-center gap-1" aria-label={label}>
-      {PRESET_COLORS.map((color, index) => (
+      {colors.map((color, index) => (
         <button
           key={color}
           type="button"
@@ -49,13 +64,15 @@ export function LayerOrderActions({
   onBringToFront,
   onSendToBack,
   onDelete,
+  orientation = "horizontal",
 }: {
   onBringToFront: () => void;
   onSendToBack: () => void;
   onDelete: () => void;
+  orientation?: "horizontal" | "vertical";
 }) {
   return (
-    <div className="flex items-center gap-0.5 border-l border-slate-200 pl-1.5">
+    <div className={`flex items-center gap-0.5 border-l border-slate-200 pl-1.5 ${orientation === "vertical" ? "h-full flex-col justify-center pl-2" : ""}`}>
       <button type="button" aria-label="Bring to front" title="Bring to front" className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" onClick={onBringToFront}><BringToFront size={16} /></button>
       <button type="button" aria-label="Send to back" title="Send to back" className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100" onClick={onSendToBack}><SendToBack size={16} /></button>
       <button type="button" aria-label="Delete item" title="Delete item" className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50" onClick={onDelete}><Trash2 size={16} /></button>
@@ -120,21 +137,27 @@ export function ShapeFloatingToolbar({
   return (
     <div
       ref={ref}
-      className="absolute z-30 flex w-max max-w-[580px] flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white/95 px-3 py-2.5 shadow-xl shadow-slate-900/10 backdrop-blur"
+      className="absolute z-30 grid w-max max-w-[calc(100vw-16px)] grid-cols-[max-content_110px_auto] items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl shadow-slate-900/10 backdrop-blur"
       style={{ ...position, maxWidth: "min(580px, calc(100vw - 16px))" }}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <div className="flex flex-col gap-1">
-        <span className="text-[10px] font-medium text-slate-500">Fill</span>
-        <PresetColorPicker value={fill} onChange={(color) => updateLayer(layer.id, { fill: hexToRgb(color) })} />
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center gap-2">
+          <span className="w-11 text-[10px] font-semibold text-slate-500">Fill</span>
+          <PresetColorPicker value={fill} label="Shape fill" onChange={(color) => updateLayer(layer.id, { fill: hexToRgb(color) })} />
+          <input aria-label="Custom shape fill color" title="Custom fill color" className="size-6 shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white p-0.5" type="color" value={fill} onChange={(event) => updateLayer(layer.id, { fill: hexToRgb(event.target.value) })} />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="w-11 text-[10px] font-semibold text-slate-500">Border</span>
+          <PresetColorPicker value={String(layer.strokeColor ?? fill)} label="Shape border" colors={BORDER_PRESET_COLORS} onChange={(color) => updateLayer(layer.id, { strokeColor: color })} />
+          <input aria-label="Custom shape border color" title="Custom border color" className="size-6 shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white p-0.5" type="color" value={String(layer.strokeColor ?? fill)} onChange={(event) => updateLayer(layer.id, { strokeColor: event.target.value })} />
+        </div>
       </div>
-      <label className="flex flex-col gap-1 text-[10px] font-medium text-slate-500">
-        Border
-        <input aria-label="Shape border color" className="h-6 w-20 cursor-pointer rounded-md border border-slate-200 bg-white p-0.5" type="color" value={String(layer.strokeColor ?? fill)} onChange={(event) => updateLayer(layer.id, { strokeColor: event.target.value })} />
-      </label>
-      <ModernSlider label="Width" value={Number(layer.strokeWidth ?? 2)} min={0} max={12} onChange={(value) => updateLayer(layer.id, { strokeWidth: value })} />
-      <ModernSlider label="Opacity" value={Number(layer.fillOpacity ?? 1) * 100} min={0} max={100} onChange={(value) => updateLayer(layer.id, { fillOpacity: value / 100 })} />
-      <LayerOrderActions onBringToFront={onBringToFront} onSendToBack={onSendToBack} onDelete={onDelete} />
+      <div className="flex h-full flex-col justify-center gap-3 border-l border-slate-200 pl-3">
+        <ModernSlider label="Width" value={Number(layer.strokeWidth ?? 2)} min={0} max={12} onChange={(value) => updateLayer(layer.id, { strokeWidth: value })} />
+        <ModernSlider label="Opacity" value={Number(layer.fillOpacity ?? 1) * 100} min={0} max={100} onChange={(value) => updateLayer(layer.id, { fillOpacity: value / 100 })} />
+      </div>
+      <LayerOrderActions orientation="vertical" onBringToFront={onBringToFront} onSendToBack={onSendToBack} onDelete={onDelete} />
     </div>
   );
 }
