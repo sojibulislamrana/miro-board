@@ -23,7 +23,7 @@ export function ToolButton({
   shortcut,
 }: ToolButtonProps) {
   return (
-    <Hint label={shortcut ? `${label} · ${shortcut}` : label}>
+    <Hint label={shortcut ? `${label} · ${shortcut}` : label} side="right" sideOffset={8}>
       <Button
         type="button"
         variant="ghost"

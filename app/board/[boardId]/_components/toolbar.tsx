@@ -15,6 +15,7 @@ import {
 import type { Tool } from "@/lib/canvas";
 import { ToolButton } from "./tool-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PenOptionsPanel } from "./tools/pen-tool";
 
 interface ToolbarProps {
   activeTool: Tool;
@@ -75,26 +76,12 @@ export function Toolbar({
       ))}
 
       {activeTool === "pen" && (
-        <div className="absolute left-full top-48 ml-2 flex w-48 flex-col gap-3 rounded-xl border bg-white p-3 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900">
-          <label className="flex items-center justify-between">
-            Stroke color
-            <input
-              type="color"
-              value={penColor}
-              onChange={(e) => onPenColorChange(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-2">
-            Thickness: {penWidth}px
-            <input
-              type="range"
-              min={1}
-              max={24}
-              value={penWidth}
-              onChange={(e) => onPenWidthChange(Number(e.target.value))}
-            />
-          </label>
-        </div>
+        <PenOptionsPanel
+          color={penColor}
+          width={penWidth}
+          onColorChange={onPenColorChange}
+          onWidthChange={onPenWidthChange}
+        />
       )}
 
       <div className="mx-1 my-1 h-px bg-slate-200 dark:bg-slate-700" />

@@ -13,14 +13,6 @@ import {
   useUpdateMyPresence,
 } from "@liveblocks/react/suspense";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Bold,
-  Italic,
-  Link2,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-} from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -37,13 +29,30 @@ import {
 import { Info } from "./_components/info";
 import { Participants } from "./_components/participant";
 import { Toolbar } from "./_components/toolbar";
+import {
+  TextEditorOverlay,
+  TextFormattingToolbar,
+  TextLayerView,
+  useTextTool,
+  type EditableLayer,
+  createTextLayer,
+} from "./_components/tools/text-tool";
+import {
+  createStickyNoteLayer,
+  StickyNoteLayerView,
+} from "./_components/tools/sticky-note-tool";
+import {
+  createPenLayer,
+  EraserCursor,
+  PenStrokeLayer,
+  usePenTool,
+} from "./_components/tools/pen-tool";
 
 interface CanvasProps {
   boardId: string;
 }
 
 const DEFAULT_FILL: [number, number, number] = [96, 165, 250];
-const NOTE_FILL: [number, number, number] = [254, 240, 138];
 const MIN_ZOOM = 0.3;
 const MAX_ZOOM = 3;
 
@@ -166,10 +175,6 @@ export function Canvas({ boardId }: CanvasProps) {
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [spacePressed, setSpacePressed] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draftText, setDraftText] = useState("");
-  const [penColor, setPenColor] = useState("#2563eb");
-  const [penWidth, setPenWidth] = useState(4);
   const [eraserPosition, setEraserPosition] = useState<Point | null>(null);
   const spacePressedRef = useRef(false);
   const cursorFrame = useRef<number | null>(null);
@@ -238,6 +243,11 @@ export function Canvas({ boardId }: CanvasProps) {
     }
   }, []);
 
+  const textTool = useTextTool(layers, updateLayer, deleteLayers, (id) => setSelectedIds([id]));
+  const penTool = usePenTool();
+  const { editingId, draftText, setDraftText, beginEditing, beginNew, finishEditing } = textTool;
+  const { color: penColor, setColor: setPenColor, width: penWidth, setWidth: setPenWidth, points: penPoints } = penTool;
+
   const eraseAt = (point: Point, radius: number) => {
     const hit = [...layers].reverse().find((layer) => {
       if (layer.type === "path" && layer.points?.length) {
@@ -290,25 +300,6 @@ export function Canvas({ boardId }: CanvasProps) {
     addLayer({ ...layer, id } as CanvasLayer);
     setSelectedIds([id]);
     return id;
-  };
-
-  const beginEditing = (layer: { id: string; value?: string }) => {
-    setSelectedIds([layer.id]);
-    setEditingId(layer.id);
-    setDraftText(layer.value === "Type something" ? "" : (layer.value ?? ""));
-  };
-
-  const finishEditing = (cancel = false) => {
-    if (!editingId) return;
-    const layer = layers.find((item) => item.id === editingId);
-    const value = draftText.trim();
-    if (layer) {
-      if (cancel || !value) {
-        if (!value && layer.type === "text" && layer.value === "Type something")
-          deleteLayers([layer.id]);
-      } else updateLayer(layer.id, { value });
-    }
-    setEditingId(null);
   };
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -427,23 +418,17 @@ export function Canvas({ boardId }: CanvasProps) {
     }
 
     if (tool === "pen") {
-      setMode({ mode: "Pencil", points: [origin] });
+      penTool.beginStroke(origin);
+      setMode({ mode: "None" });
       return;
     }
 
     if (tool === "text" || tool === "note") {
-      const isNote = tool === "note";
-      const id = createLayer({
-        type: isNote ? "note" : "text",
-        x: origin.x,
-        y: origin.y,
-        width: isNote ? 180 : 220,
-        height: isNote ? 140 : 48,
-        fill: isNote ? NOTE_FILL : [255, 255, 255],
-        value: "Type something",
-      });
-      setEditingId(id);
-      setDraftText("");
+      const layer = tool === "note"
+        ? createStickyNoteLayer(crypto.randomUUID(), origin)
+        : createTextLayer(crypto.randomUUID(), origin);
+      addLayer(layer);
+      beginNew(layer.id);
       setTool("select");
       setMode({ mode: "None" });
       return;
@@ -456,6 +441,8 @@ export function Canvas({ boardId }: CanvasProps) {
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     const current = screenToWorld(event.clientX, event.clientY);
     updateCursor(current);
+    if (penPoints && (event.buttons & 1))
+      penTool.addPoint(current, 2 / camera.scale);
 
     if (tool === "eraser" && mode.mode !== "Panning") {
       setEraserPosition({ x: event.clientX, y: event.clientY });
@@ -538,19 +525,16 @@ export function Canvas({ boardId }: CanvasProps) {
             }
           : {}),
       });
-    } else if (mode.mode === "Pencil") {
-      const last = mode.points[mode.points.length - 1];
-      if (
-        last &&
-        Math.hypot(current.x - last.x, current.y - last.y) > 2 / camera.scale
-      ) {
-        setMode({ mode: "Pencil", points: [...mode.points, current] });
-      }
     }
   };
 
   const finishPointer = (event: React.PointerEvent<SVGSVGElement>) => {
     const current = screenToWorld(event.clientX, event.clientY);
+    const finishedStroke = penTool.finishStroke();
+    if (finishedStroke && finishedStroke.length > 1) {
+      addLayer(createPenLayer(crypto.randomUUID(), finishedStroke, penColor, penWidth));
+      setSelectedIds([]);
+    }
 
     if (mode.mode === "TextPress") {
       const layer = layers.find((item) => item.id === mode.layerId);
@@ -570,20 +554,6 @@ export function Canvas({ boardId }: CanvasProps) {
         fill: DEFAULT_FILL,
       });
       setTool("select");
-    } else if (mode.mode === "Pencil" && mode.points.length > 1) {
-      const xs = mode.points.map(({ x }) => x);
-      const ys = mode.points.map(({ y }) => y);
-      createLayer({
-        type: "path",
-        x: Math.min(...xs),
-        y: Math.min(...ys),
-        width: Math.max(...xs) - Math.min(...xs),
-        height: Math.max(...ys) - Math.min(...ys),
-        fill: hexToRgb(penColor),
-        points: mode.points.map(({ x, y }) => [x, y]),
-        strokeWidth: penWidth,
-      });
-      setSelectedIds([]);
     } else if (mode.mode === "SelectionNet") {
       const box = normalizedBox(mode.origin, current);
       setSelectedIds(
@@ -796,123 +766,12 @@ export function Canvas({ boardId }: CanvasProps) {
       />
 
       {selectedLayers.length === 1 &&
-        (selectedLayers[0].type === "text" ||
-          selectedLayers[0].type === "note") && (
-          <div
-            className="absolute z-30 flex items-center gap-1 rounded-lg border bg-white p-1.5 shadow-xl"
-            style={{
-              left: camera.x + selectedLayers[0].x * camera.scale,
-              top: camera.y + selectedLayers[0].y * camera.scale - 50,
-            }}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <select
-              aria-label="Font family"
-              className="h-8 rounded border px-2 text-xs"
-              value={String(
-                selectedLayers[0].fontFamily ?? "Inter, sans-serif",
-              )}
-              onChange={(event) =>
-                updateLayer(selectedLayers[0].id, {
-                  fontFamily: event.target.value,
-                })
-              }
-            >
-              <option>Inter, sans-serif</option>
-              <option>Arial, sans-serif</option>
-              <option>Georgia, serif</option>
-              <option>monospace</option>
-            </select>
-            <input
-              aria-label="Font size"
-              className="h-8 w-14 rounded border px-2 text-xs"
-              type="number"
-              min={8}
-              max={160}
-              value={Number(
-                selectedLayers[0].fontSize ??
-                  (selectedLayers[0].type === "note" ? 16 : 22),
-              )}
-              onChange={(event) =>
-                updateLayer(selectedLayers[0].id, {
-                  fontSize: Math.max(8, Number(event.target.value)),
-                })
-              }
-            />
-            <input
-              aria-label="Font color"
-              className="size-8 cursor-pointer"
-              type="color"
-              value={String(selectedLayers[0].textColor ?? "#1e293b")}
-              onChange={(event) =>
-                updateLayer(selectedLayers[0].id, {
-                  textColor: event.target.value,
-                })
-              }
-            />
-            <button
-              aria-label="Bold"
-              className="rounded p-1.5 hover:bg-slate-100"
-              onClick={() =>
-                updateLayer(selectedLayers[0].id, {
-                  bold: !selectedLayers[0].bold,
-                })
-              }
-            >
-              <Bold size={16} />
-            </button>
-            <button
-              aria-label="Italic"
-              className="rounded p-1.5 hover:bg-slate-100"
-              onClick={() =>
-                updateLayer(selectedLayers[0].id, {
-                  italic: !selectedLayers[0].italic,
-                })
-              }
-            >
-              <Italic size={16} />
-            </button>
-            <button
-              aria-label="Add link"
-              className="rounded p-1.5 hover:bg-slate-100"
-              onClick={() => {
-                const link = window.prompt(
-                  "Link URL",
-                  String(selectedLayers[0].link ?? "https://"),
-                );
-                if (link !== null) updateLayer(selectedLayers[0].id, { link });
-              }}
-            >
-              <Link2 size={16} />
-            </button>
-            <button
-              aria-label="Align left"
-              className="rounded p-1.5 hover:bg-slate-100"
-              onClick={() =>
-                updateLayer(selectedLayers[0].id, { align: "left" })
-              }
-            >
-              <AlignLeft size={16} />
-            </button>
-            <button
-              aria-label="Align center"
-              className="rounded p-1.5 hover:bg-slate-100"
-              onClick={() =>
-                updateLayer(selectedLayers[0].id, { align: "center" })
-              }
-            >
-              <AlignCenter size={16} />
-            </button>
-            <button
-              aria-label="Align right"
-              className="rounded p-1.5 hover:bg-slate-100"
-              onClick={() =>
-                updateLayer(selectedLayers[0].id, { align: "right" })
-              }
-            >
-              <AlignRight size={16} />
-            </button>
-          </div>
+        (selectedLayers[0].type === "text" || selectedLayers[0].type === "note") && (
+          <TextFormattingToolbar
+            layer={selectedLayers[0] as unknown as EditableLayer}
+            camera={camera}
+            updateLayer={updateLayer}
+          />
         )}
 
       {selectedLayers.length === 1 &&
@@ -981,7 +840,7 @@ export function Canvas({ boardId }: CanvasProps) {
                 type="range"
                 min={0}
                 max={100}
-                value={Number(selectedLayers[0].fillOpacity ?? 0.28) * 100}
+                value={Number(selectedLayers[0].fillOpacity ?? 1) * 100}
                 onChange={(event) =>
                   updateLayer(selectedLayers[0].id, {
                     fillOpacity: Number(event.target.value) / 100,
@@ -992,64 +851,30 @@ export function Canvas({ boardId }: CanvasProps) {
           </div>
         )}
 
-      {editingId &&
-        (() => {
-          const layer = layers.find((item) => item.id === editingId);
-          if (!layer) return null;
-          const inset = layer.type === "note" ? 12 : 0;
-          const fontSize = Number(
-            layer.fontSize ?? (layer.type === "note" ? 16 : 22),
-          );
-          return (
-            <textarea
-              autoFocus
-              aria-label="Edit canvas text"
-              value={draftText}
-              placeholder="Type something"
-              onChange={(event) => {
-                setDraftText(event.target.value);
-                const input = event.currentTarget;
-                input.style.height = "auto";
-                const nextHeight = Math.max(
-                  layer.height,
-                  input.scrollHeight / camera.scale +
-                    (layer.type === "note" ? 24 : 4),
-                );
-                input.style.height = `${nextHeight * camera.scale}px`;
-                if (nextHeight !== layer.height)
-                  updateLayer(layer.id, { height: nextHeight });
-              }}
-              onBlur={() => finishEditing()}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  finishEditing(true);
-                }
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
-                  finishEditing();
-              }}
-              className="absolute z-30 resize-none overflow-hidden rounded border border-blue-500 bg-transparent p-1 text-slate-900 shadow-none outline-none placeholder:text-slate-500"
-              style={{
-                left: camera.x + (layer.x + inset) * camera.scale,
-                top:
-                  camera.y +
-                  (layer.y + (layer.type === "text" ? 2 : inset)) *
-                    camera.scale,
-                width: (layer.width - inset * 2) * camera.scale,
-                height: (layer.height - inset * 2) * camera.scale,
-                fontSize: fontSize * camera.scale,
-                fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"),
-                fontWeight: layer.bold ? "bold" : "normal",
-                fontStyle: layer.italic ? "italic" : "normal",
-                textAlign:
-                  layer.align === "center" || layer.align === "right"
-                    ? layer.align
-                    : "left",
-                color: String(layer.textColor ?? "#1e293b"),
-              }}
-            />
-          );
-        })()}
+      {editingId && (() => {
+        const layer = layers.find((item) => item.id === editingId);
+        if (!layer || (layer.type !== "text" && layer.type !== "note")) return null;
+        return (
+          <TextEditorOverlay
+            layer={layer as unknown as EditableLayer}
+            camera={camera}
+            value={draftText}
+            onChange={setDraftText}
+            onBlur={() => finishEditing()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                finishEditing(true);
+              }
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
+                finishEditing();
+            }}
+            onHeightChange={(height) => {
+              if (height !== layer.height) updateLayer(layer.id, { height });
+            }}
+          />
+        );
+      })()}
 
       <svg
         ref={svgRef}
@@ -1078,7 +903,6 @@ export function Canvas({ boardId }: CanvasProps) {
         >
           {layers.map((layer) => {
             const fill = rgbToCss(layer.fill);
-            const textColor = "#1e293b";
             if (layer.type === "ellipse") {
               return (
                 <ellipse
@@ -1089,119 +913,20 @@ export function Canvas({ boardId }: CanvasProps) {
                   rx={Math.abs(layer.width / 2)}
                   ry={Math.abs(layer.height / 2)}
                   fill={fill}
-                  fillOpacity={Number(layer.fillOpacity ?? 0.28)}
+                  fillOpacity={Number(layer.fillOpacity ?? 1)}
                   stroke={String(layer.strokeColor ?? fill)}
                   strokeWidth={Number(layer.strokeWidth ?? 2)}
                 />
               );
             }
             if (layer.type === "path") {
-              return (
-                <polyline
-                  key={layer.id}
-                  data-layer-id={layer.id}
-                  points={(layer.points ?? [])
-                    .map(([x, y]) => `${x},${y}`)
-                    .join(" ")}
-                  fill="none"
-                  stroke={fill}
-                  strokeWidth={Number(layer.strokeWidth ?? 4)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              );
+              return <PenStrokeLayer key={layer.id} id={layer.id} points={layer.points ?? []} color={fill} width={Number(layer.strokeWidth ?? 4)} />;
             }
             if (layer.type === "text") {
-              return (
-                <foreignObject
-                  key={layer.id}
-                  data-layer-id={layer.id}
-                  x={layer.x}
-                  y={layer.y}
-                  width={layer.width}
-                  height={layer.height}
-                  style={{ overflow: "visible", cursor: "text" }}
-                >
-                  <div
-                    style={{
-                      color:
-                        editingId === layer.id
-                          ? "transparent"
-                          : String(layer.textColor ?? textColor),
-                      fontSize: Number(layer.fontSize ?? 22),
-                      fontFamily: String(
-                        layer.fontFamily ?? "Inter, sans-serif",
-                      ),
-                      fontWeight: layer.bold ? "bold" : "normal",
-                      fontStyle: layer.italic ? "italic" : "normal",
-                      textAlign:
-                        layer.align === "center" || layer.align === "right"
-                          ? layer.align
-                          : "left",
-                      whiteSpace: "pre-wrap",
-                      overflowWrap: "anywhere",
-                      pointerEvents: "none",
-                    }}
-                  >
-                    {layer.value ?? "Type something"}
-                  </div>
-                </foreignObject>
-              );
+              return <TextLayerView key={layer.id} layer={layer as unknown as EditableLayer} editing={editingId === layer.id} />;
             }
             if (layer.type === "note") {
-              return (
-                <g key={layer.id} data-layer-id={layer.id}>
-                  <rect
-                    x={layer.x}
-                    y={layer.y}
-                    width={layer.width}
-                    height={layer.height}
-                    rx={4}
-                    fill={fill}
-                    stroke="rgb(234 179 8 / 0.55)"
-                    strokeWidth={1}
-                  />
-                  <foreignObject
-                    x={layer.x + 12}
-                    y={layer.y + 12}
-                    width={layer.width - 24}
-                    height={layer.height - 24}
-                    style={{ pointerEvents: "none" }}
-                  >
-                    <div
-                      style={{
-                        color:
-                          editingId === layer.id
-                            ? "transparent"
-                            : String(layer.textColor ?? textColor),
-                        fontSize: Number(layer.fontSize ?? 16),
-                        fontFamily: String(
-                          layer.fontFamily ?? "Inter, sans-serif",
-                        ),
-                        fontWeight: layer.bold ? "bold" : "normal",
-                        fontStyle: layer.italic ? "italic" : "normal",
-                        textAlign:
-                          layer.align === "center" || layer.align === "right"
-                            ? layer.align
-                            : "left",
-                        whiteSpace: "pre-wrap",
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      {layer.value ?? "Type something"}
-                    </div>
-                  </foreignObject>
-                  {/* text remains part of the note hit target */}
-                  <text
-                    x={layer.x + 12}
-                    y={layer.y + 26}
-                    fill="transparent"
-                    fontSize={16}
-                  >
-                    {layer.value ?? "Type something"}
-                  </text>
-                </g>
-              );
+              return <StickyNoteLayerView key={layer.id} layer={layer as unknown as EditableLayer} editing={editingId === layer.id} />;
             }
             return (
               <rect
@@ -1213,7 +938,7 @@ export function Canvas({ boardId }: CanvasProps) {
                 height={layer.height}
                 rx={4}
                 fill={fill}
-                fillOpacity={Number(layer.fillOpacity ?? 0.28)}
+                fillOpacity={Number(layer.fillOpacity ?? 1)}
                 stroke={String(layer.strokeColor ?? fill)}
                 strokeWidth={Number(layer.strokeWidth ?? 2)}
               />
@@ -1307,32 +1032,11 @@ export function Canvas({ boardId }: CanvasProps) {
               />
             ))}
 
-          {mode.mode === "Pencil" && mode.points.length > 1 && (
-            <polyline
-              points={mode.points.map(({ x, y }) => `${x},${y}`).join(" ")}
-              fill="none"
-              stroke={penColor}
-              strokeWidth={penWidth}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              pointerEvents="none"
-            />
-          )}
+          {penPoints && penPoints.length > 1 && <PenStrokeLayer points={penPoints.map(({ x, y }) => [x, y])} color={penColor} width={penWidth} />}
         </g>
       </svg>
 
-      {tool === "eraser" && eraserPosition && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute z-40 rounded-full border-2 border-slate-700 bg-white/25 shadow-sm"
-          style={{
-            left: eraserPosition.x - 14,
-            top: eraserPosition.y - 14,
-            width: 28,
-            height: 28,
-          }}
-        />
-      )}
+      {tool === "eraser" && eraserPosition && <EraserCursor position={eraserPosition} />}
 
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         {others.map((other) => {

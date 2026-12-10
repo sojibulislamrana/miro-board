@@ -53,7 +53,6 @@ export type CanvasMode =
       corner?: string;
       initial: { x: number; y: number; width: number; height: number; fontSize: number };
     }
-  | { mode: "Pencil"; points: Point[] }
   | { mode: "Panning"; origin: Point; camera: Camera };
 
 export function getUserColor(id: string): RgbColor {
