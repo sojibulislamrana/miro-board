@@ -13,6 +13,7 @@ import {
   useUpdateMyPresence,
 } from "@liveblocks/react/suspense";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Bold, Italic, Link2, AlignLeft, AlignCenter, AlignRight } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -65,6 +66,21 @@ function layerBounds(layer: CanvasLayer) {
   };
 }
 
+function fitTextFontSize(layer: CanvasLayer, width: number, height: number) {
+  const context = document.createElement("canvas").getContext("2d");
+  const fontFamily = String(layer.fontFamily ?? "Inter, sans-serif");
+  const fontWeight = layer.bold ? "bold" : "normal";
+  const lines = String(layer.value ?? "Type something").split("\n");
+  const maxLineWidth = Math.max(1, ...lines.map((line) => {
+    if (!context) return line.length * 0.6;
+    context.font = `${fontWeight} 1px ${fontFamily}`;
+    return context.measureText(line).width;
+  }));
+  const innerWidth = Math.max(1, width - (layer.type === "note" ? 24 : 4));
+  const innerHeight = Math.max(1, height - (layer.type === "note" ? 24 : 4));
+  return Math.max(8, Math.min(160, innerWidth / maxLineWidth, innerHeight / (lines.length * 1.25)));
+}
+
 function intersects(a: ReturnType<typeof normalizedBox>, b: ReturnType<typeof normalizedBox>) {
   return a.x <= b.x + b.width && a.x + a.width >= b.x &&
     a.y <= b.y + b.height && a.y + a.height >= b.y;
@@ -80,6 +96,10 @@ export function Canvas({ boardId }: CanvasProps) {
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 });
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [spacePressed, setSpacePressed] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [penColor, setPenColor] = useState("#2563eb");
+  const [penWidth, setPenWidth] = useState(4);
   const spacePressedRef = useRef(false);
   const cursorFrame = useRef<number | null>(null);
   const pendingCursor = useRef<Point | null>(null);
@@ -152,6 +172,25 @@ export function Canvas({ boardId }: CanvasProps) {
     const id = crypto.randomUUID();
     addLayer({ ...layer, id });
     setSelectedIds([id]);
+    return id;
+  };
+
+  const beginEditing = (layer: CanvasLayer) => {
+    setSelectedIds([layer.id]);
+    setEditingId(layer.id);
+    setDraftText(layer.value === "Type something" ? "" : layer.value ?? "");
+  };
+
+  const finishEditing = (cancel = false) => {
+    if (!editingId) return;
+    const layer = layers.find((item) => item.id === editingId);
+    const value = draftText.trim();
+    if (layer) {
+      if (cancel || !value) {
+        if (!value && layer.type === "text" && layer.value === "Type something") deleteLayers([layer.id]);
+      } else updateLayer(layer.id, { value });
+    }
+    setEditingId(null);
   };
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -163,7 +202,17 @@ export function Canvas({ boardId }: CanvasProps) {
     const target = event.target as Element;
     const layerId = target.closest("[data-layer-id]")?.getAttribute("data-layer-id") ?? null;
     const resizeId = target.closest("[data-resize-id]")?.getAttribute("data-resize-id") ?? null;
+    const resizeCorner = target.closest("[data-resize-id]")?.getAttribute("data-resize-corner") ?? "se";
     setMode({ mode: "Pressing", origin });
+
+    if (editingId) {
+      if (resizeId) finishEditing();
+      else {
+        finishEditing();
+        setMode({ mode: "None" });
+        return;
+      }
+    }
 
     if (spacePressedRef.current) {
       setMode({
@@ -174,17 +223,36 @@ export function Canvas({ boardId }: CanvasProps) {
       return;
     }
 
-    if (tool === "select" && resizeId) {
+    if (resizeId) {
       const layer = layers.find((item) => item.id === resizeId);
       if (!layer) return;
       pause();
       setMode({
         mode: "Resizing",
-        origin,
+        origin: {
+          x: resizeCorner.includes("e") ? layer.x + layer.width : layer.x,
+          y: resizeCorner.includes("s") ? layer.y + layer.height : layer.y,
+        },
         layerId: resizeId,
-        initial: { width: layer.width, height: layer.height },
+        corner: resizeCorner,
+        initial: {
+          x: layer.x,
+          y: layer.y,
+          width: layer.width,
+          height: layer.height,
+          fontSize: Number(layer.fontSize ?? (layer.type === "note" ? 16 : 22)),
+        },
       });
       return;
+    }
+
+    if (layerId && tool !== "select") {
+      const clickedLayer = layers.find((item) => item.id === layerId);
+      if (clickedLayer && (clickedLayer.type === "text" || clickedLayer.type === "note")) {
+        setSelectedIds([layerId]);
+        setMode({ mode: "None" });
+        return;
+      }
     }
 
     if (tool === "select" && layerId) {
@@ -216,17 +284,26 @@ export function Canvas({ boardId }: CanvasProps) {
       return;
     }
 
+    if (tool === "eraser") {
+      const targetLayer = layers.find((layer) => layer.id === layerId);
+      if (targetLayer?.type === "path") deleteLayers([targetLayer.id]);
+      setMode({ mode: "None" });
+      return;
+    }
+
     if (tool === "text" || tool === "note") {
       const isNote = tool === "note";
-      createLayer({
+      const id = createLayer({
         type: isNote ? "note" : "text",
         x: origin.x,
         y: origin.y,
         width: isNote ? 180 : 220,
         height: isNote ? 140 : 48,
         fill: isNote ? NOTE_FILL : [255, 255, 255],
-        value: isNote ? "Note" : "Text",
+        value: isNote ? "Type something" : "Type something",
       });
+      setEditingId(id);
+      setDraftText("");
       setMode({ mode: "None" });
       return;
     }
@@ -238,6 +315,13 @@ export function Canvas({ boardId }: CanvasProps) {
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     const current = screenToWorld(event.clientX, event.clientY);
     updateCursor(current);
+
+    if (tool === "eraser") {
+      const element = document.elementFromPoint(event.clientX, event.clientY) as Element | null;
+      const id = element?.closest("[data-layer-id]")?.getAttribute("data-layer-id");
+      const targetLayer = layers.find((layer) => layer.id === id);
+      if (targetLayer?.type === "path") deleteLayers([targetLayer.id]);
+    }
 
     if (mode.mode === "None" || mode.mode === "Pressing") return;
 
@@ -258,9 +342,22 @@ export function Canvas({ boardId }: CanvasProps) {
         });
       }
     } else if (mode.mode === "Resizing") {
+      const dx = current.x - mode.origin.x;
+      const dy = current.y - mode.origin.y;
+      const horizontal = mode.corner?.includes("e") ? dx : mode.corner?.includes("w") ? -dx : dx;
+      const vertical = mode.corner?.includes("s") ? dy : mode.corner?.includes("n") ? -dy : dy;
+      const resizingLayer = layers.find((item) => item.id === mode.layerId);
+      const width = Math.max(24, mode.initial.width + horizontal);
+      const height = Math.max(24, mode.initial.height + vertical);
+      const fontScale = Math.max(0.35, 1 + (horizontal + vertical) / (mode.initial.width + mode.initial.height));
       updateLayer(mode.layerId, {
-        width: Math.max(24, mode.initial.width + current.x - mode.origin.x),
-        height: Math.max(24, mode.initial.height + current.y - mode.origin.y),
+        x: mode.corner?.includes("w") ? mode.initial.x + mode.initial.width - width : mode.initial.x,
+        y: mode.corner?.includes("n") ? mode.initial.y + mode.initial.height - height : mode.initial.y,
+        width,
+        height,
+        ...(resizingLayer?.type === "text" || resizingLayer?.type === "note"
+          ? { fontSize: Math.max(8, Math.min(mode.initial.fontSize * fontScale, fitTextFontSize(resizingLayer, width, height))) }
+          : {}),
       });
     } else if (mode.mode === "Pencil") {
       const last = mode.points[mode.points.length - 1];
@@ -295,9 +392,11 @@ export function Canvas({ boardId }: CanvasProps) {
         y: Math.min(...ys),
         width: Math.max(...xs) - Math.min(...xs),
         height: Math.max(...ys) - Math.min(...ys),
-        fill: DEFAULT_FILL,
+        fill: [parseInt(penColor.slice(1, 3), 16), parseInt(penColor.slice(3, 5), 16), parseInt(penColor.slice(5, 7), 16)],
         points: mode.points.map(({ x, y }) => [x, y]),
+        strokeWidth: penWidth,
       });
+      setSelectedIds([]);
     } else if (mode.mode === "SelectionNet") {
       const box = normalizedBox(mode.origin, current);
       const selected = layers
@@ -432,7 +531,32 @@ export function Canvas({ boardId }: CanvasProps) {
         canRedo={canRedo}
         onUndo={undo}
         onRedo={redo}
+        onEraser={() => changeTool("eraser")}
+        penColor={penColor}
+        penWidth={penWidth}
+        onPenColorChange={setPenColor}
+        onPenWidthChange={setPenWidth}
       />
+
+      {selectedLayers.length === 1 && (selectedLayers[0].type === "text" || selectedLayers[0].type === "note") && (
+        <div className="absolute z-30 flex items-center gap-1 rounded-lg border bg-white p-1.5 shadow-xl" style={{ left: camera.x + selectedLayers[0].x * camera.scale, top: camera.y + selectedLayers[0].y * camera.scale - 48 }} onPointerDown={(event) => event.stopPropagation()}>
+          <select aria-label="Font family" className="h-8 rounded border px-2 text-xs" value={String(selectedLayers[0].fontFamily ?? "Inter, sans-serif")} onChange={(event) => updateLayer(selectedLayers[0].id, { fontFamily: event.target.value })}><option>Inter, sans-serif</option><option>Arial, sans-serif</option><option>Georgia, serif</option><option>monospace</option></select>
+          <input aria-label="Font size" className="h-8 w-14 rounded border px-2 text-xs" type="number" min={8} max={160} value={Number(selectedLayers[0].fontSize ?? (selectedLayers[0].type === "note" ? 16 : 22))} onChange={(event) => updateLayer(selectedLayers[0].id, { fontSize: Math.max(8, Number(event.target.value)) })} />
+          <input aria-label="Font color" className="size-8 cursor-pointer" type="color" value={String(selectedLayers[0].textColor ?? "#1e293b")} onChange={(event) => updateLayer(selectedLayers[0].id, { textColor: event.target.value })} />
+          <button aria-label="Bold" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { bold: !selectedLayers[0].bold })}><Bold size={16} /></button>
+          <button aria-label="Italic" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { italic: !selectedLayers[0].italic })}><Italic size={16} /></button>
+          <button aria-label="Add link" className="rounded p-1.5 hover:bg-slate-100" onClick={() => { const link = window.prompt("Link URL", String(selectedLayers[0].link ?? "https://")); if (link !== null) updateLayer(selectedLayers[0].id, { link }); }}><Link2 size={16} /></button>
+          <button aria-label="Align left" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { align: "left" })}><AlignLeft size={16} /></button><button aria-label="Align center" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { align: "center" })}><AlignCenter size={16} /></button><button aria-label="Align right" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { align: "right" })}><AlignRight size={16} /></button>
+        </div>
+      )}
+
+      {editingId && (() => {
+        const layer = layers.find((item) => item.id === editingId);
+        if (!layer) return null;
+        const inset = layer.type === "note" ? 12 : 0;
+        const fontSize = Number(layer.fontSize ?? (layer.type === "note" ? 16 : 22));
+        return <textarea autoFocus aria-label="Edit canvas text" value={draftText} placeholder="Type something" onChange={(event) => { setDraftText(event.target.value); const input = event.currentTarget; input.style.height = "auto"; const nextHeight = Math.max(layer.height, input.scrollHeight / camera.scale + (layer.type === "note" ? 24 : 4)); input.style.height = `${nextHeight * camera.scale}px`; if (nextHeight !== layer.height) updateLayer(layer.id, { height: nextHeight }); }} onBlur={() => finishEditing()} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); finishEditing(true); } if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) finishEditing(); }} className="absolute z-30 resize-none overflow-hidden rounded border border-blue-500 bg-transparent p-1 text-slate-900 shadow-none outline-none placeholder:text-slate-500" style={{ left: camera.x + (layer.x + inset) * camera.scale, top: camera.y + (layer.y + (layer.type === "text" ? 2 : inset)) * camera.scale, width: (layer.width - inset * 2) * camera.scale, height: (layer.height - inset * 2) * camera.scale, fontSize: fontSize * camera.scale, fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"), fontWeight: layer.bold ? "bold" : "normal", fontStyle: layer.italic ? "italic" : "normal", textAlign: (layer.align === "center" || layer.align === "right" ? layer.align : "left"), color: String(layer.textColor ?? "#1e293b") }} />;
+      })()}
 
       <svg
         ref={svgRef}
@@ -448,8 +572,7 @@ export function Canvas({ boardId }: CanvasProps) {
           const layerId = (event.target as Element).closest("[data-layer-id]")?.getAttribute("data-layer-id");
           const layer = layers.find((item) => item.id === layerId);
           if (layer && (layer.type === "text" || layer.type === "note")) {
-            const value = window.prompt("Edit text", layer.value ?? "");
-            if (value !== null) updateLayer(layer.id, { value });
+            beginEditing(layer);
           }
         }}
       >
@@ -481,7 +604,7 @@ export function Canvas({ boardId }: CanvasProps) {
                   points={(layer.points ?? []).map(([x, y]) => `${x},${y}`).join(" ")}
                   fill="none"
                   stroke={fill}
-                  strokeWidth={4}
+                  strokeWidth={Number(layer.strokeWidth ?? 4)}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -489,17 +612,17 @@ export function Canvas({ boardId }: CanvasProps) {
             }
             if (layer.type === "text") {
               return (
-                <text
+                <foreignObject
                   key={layer.id}
                   data-layer-id={layer.id}
                   x={layer.x}
-                  y={layer.y + 28}
-                  fill={textColor}
-                  fontSize={22}
-                  fontFamily="Inter, sans-serif"
+                  y={layer.y}
+                  width={layer.width}
+                  height={layer.height}
+                  style={{ overflow: "visible", cursor: "text" }}
                 >
-                  {layer.value ?? "Text"}
-                </text>
+                  <div xmlns="http://www.w3.org/1999/xhtml" style={{ color: editingId === layer.id ? "transparent" : String(layer.textColor ?? textColor), fontSize: Number(layer.fontSize ?? 22), fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"), fontWeight: layer.bold ? "bold" : "normal", fontStyle: layer.italic ? "italic" : "normal", textAlign: (layer.align === "center" || layer.align === "right" ? layer.align : "left"), whiteSpace: "pre-wrap", overflowWrap: "anywhere", pointerEvents: "none" }}>{layer.value ?? "Type something"}</div>
+                </foreignObject>
               );
             }
             if (layer.type === "note") {
@@ -515,8 +638,12 @@ export function Canvas({ boardId }: CanvasProps) {
                     stroke="rgb(234 179 8 / 0.55)"
                     strokeWidth={1}
                   />
-                  <text x={layer.x + 12} y={layer.y + 26} fill={textColor} fontSize={16}>
-                    {layer.value ?? "Note"}
+                  <foreignObject x={layer.x + 12} y={layer.y + 12} width={layer.width - 24} height={layer.height - 24} style={{ pointerEvents: "none" }}>
+                    <div xmlns="http://www.w3.org/1999/xhtml" style={{ color: editingId === layer.id ? "transparent" : String(layer.textColor ?? textColor), fontSize: Number(layer.fontSize ?? 16), fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"), fontWeight: layer.bold ? "bold" : "normal", fontStyle: layer.italic ? "italic" : "normal", textAlign: (layer.align === "center" || layer.align === "right" ? layer.align : "left"), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{layer.value ?? "Type something"}</div>
+                  </foreignObject>
+                  {/* text remains part of the note hit target */}
+                  <text x={layer.x + 12} y={layer.y + 26} fill="transparent" fontSize={16}>
+                    {layer.value ?? "Type something"}
                   </text>
                 </g>
               );
@@ -553,20 +680,9 @@ export function Canvas({ boardId }: CanvasProps) {
                   strokeDasharray={`${4 / camera.scale} ${3 / camera.scale}`}
                   pointerEvents="none"
                 />
-                {selectedIds.length === 1 && (
-                  <rect
-                    data-resize-id={layer.id}
-                    x={bounds.x + bounds.width - 5 / camera.scale}
-                    y={bounds.y + bounds.height - 5 / camera.scale}
-                    width={10 / camera.scale}
-                    height={10 / camera.scale}
-                    rx={2 / camera.scale}
-                    fill="white"
-                    stroke="#3b82f6"
-                    strokeWidth={1.5 / camera.scale}
-                    className="cursor-nwse-resize"
-                  />
-                )}
+                {selectedIds.length === 1 && (["nw", "ne", "sw", "se"] as const).map((corner) => (
+                  <rect key={corner} data-resize-id={layer.id} data-resize-corner={corner} x={bounds.x + (corner.includes("e") ? bounds.width : -10 / camera.scale)} y={bounds.y + (corner.includes("s") ? bounds.height : -10 / camera.scale)} width={10 / camera.scale} height={10 / camera.scale} rx={2 / camera.scale} fill="white" stroke="#3b82f6" strokeWidth={1.5 / camera.scale} className="cursor-nwse-resize" />
+                ))}
               </g>
             );
           })}
@@ -616,8 +732,8 @@ export function Canvas({ boardId }: CanvasProps) {
             <polyline
               points={mode.points.map(({ x, y }) => `${x},${y}`).join(" ")}
               fill="none"
-              stroke="#2563eb"
-              strokeWidth={4 / camera.scale}
+              stroke={penColor}
+              strokeWidth={penWidth / camera.scale}
               strokeLinecap="round"
               strokeLinejoin="round"
               pointerEvents="none"

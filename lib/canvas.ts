@@ -13,7 +13,7 @@ export type Camera = {
   scale: number;
 };
 
-export type Tool = "select" | "text" | "note" | "rectangle" | "ellipse" | "pen";
+export type Tool = "select" | "text" | "note" | "rectangle" | "ellipse" | "pen" | "eraser";
 
 export type LayerType = "rectangle" | "ellipse" | "path" | "text" | "note";
 
@@ -49,7 +49,8 @@ export type CanvasMode =
       mode: "Resizing";
       origin: Point;
       layerId: string;
-      initial: { width: number; height: number };
+      corner?: string;
+      initial: { x: number; y: number; width: number; height: number; fontSize: number };
     }
   | { mode: "Pencil"; points: Point[] }
   | { mode: "Panning"; origin: Point; camera: Camera };

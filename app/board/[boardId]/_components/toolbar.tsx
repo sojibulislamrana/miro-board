@@ -9,7 +9,9 @@ import {
   StickyNote,
   Type,
   Undo2,
+  Eraser,
 } from "lucide-react";
+import { useState } from "react";
 
 import type { Tool } from "@/lib/canvas";
 import { ToolButton } from "./tool-button";
@@ -22,6 +24,11 @@ interface ToolbarProps {
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onEraser: () => void;
+  penColor: string;
+  penWidth: number;
+  onPenColorChange: (color: string) => void;
+  onPenWidthChange: (width: number) => void;
 }
 
 const tools: { tool: Tool; label: string; icon: typeof MousePointer2; shortcut: string }[] = [
@@ -40,7 +47,13 @@ export function Toolbar({
   canRedo,
   onUndo,
   onRedo,
+  onEraser,
+  penColor,
+  penWidth,
+  onPenColorChange,
+  onPenWidthChange,
 }: ToolbarProps) {
+  const [penPanelOpen, setPenPanelOpen] = useState(false);
   return (
     <aside
       aria-label="Canvas tools"
@@ -52,10 +65,18 @@ export function Toolbar({
           label={label}
           icon={icon}
           shortcut={shortcut}
-          selected={activeTool === tool}
-          onClick={() => onToolChange(tool)}
+          selected={activeTool === tool || (tool === "pen" && activeTool === "eraser")}
+          onClick={() => { if (tool === "pen") setPenPanelOpen((open) => !open); onToolChange(tool); }}
         />
       ))}
+      {penPanelOpen && (
+        <div className="absolute left-full top-[16.5rem] ml-2 flex w-48 flex-col gap-2 rounded-xl border bg-white p-3 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          <button className={`flex items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${activeTool === "pen" ? "bg-slate-100 dark:bg-slate-800" : ""}`} onClick={() => onToolChange("pen")}><Pencil size={16} /> Pen</button>
+          <button className={`flex items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800 ${activeTool === "eraser" ? "bg-slate-100 dark:bg-slate-800" : ""}`} onClick={onEraser}><Eraser size={16} /> Eraser</button>
+          <label className="flex items-center justify-between gap-2 rounded-md px-2 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">Stroke color<input aria-label="Stroke color" type="color" value={penColor} onChange={(event) => onPenColorChange(event.target.value)} /></label>
+          <label className="flex flex-col gap-2 px-2 py-1">Thickness: {penWidth}px<input aria-label="Stroke thickness" type="range" min={1} max={24} value={penWidth} onChange={(event) => onPenWidthChange(Number(event.target.value))} /></label>
+        </div>
+      )}
       <div className="mx-1 my-1 h-px bg-slate-200 dark:bg-slate-700" />
       <ToolButton label="Undo" icon={Undo2} shortcut="Ctrl/⌘ Z" disabled={!canUndo} onClick={onUndo} />
       <ToolButton label="Redo" icon={Redo2} shortcut="Ctrl/⌘ Shift Z" disabled={!canRedo} onClick={onRedo} />
