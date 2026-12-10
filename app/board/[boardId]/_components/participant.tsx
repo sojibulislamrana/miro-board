@@ -4,34 +4,24 @@ import Image from "next/image";
 import { useOthers, useSelf } from "@liveblocks/react/suspense";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { rgbToCss, type RgbColor } from "@/lib/canvas";
 
 interface Participant {
   id: string;
   name: string;
   picture: string;
-}
-
-function getHue(id: string, usedHues: Set<number>) {
-  let hue = Array.from(id).reduce(
-    (value, character) => (value * 31 + character.charCodeAt(0)) % 360,
-    7,
-  );
-
-  while (usedHues.has(hue)) hue = (hue + 47) % 360;
-  usedHues.add(hue);
-  return hue;
+  color: RgbColor;
 }
 
 function Avatar({
   participant,
-  hue,
   moreCount,
 }: {
   participant: Participant;
-  hue: number;
   moreCount?: number;
 }) {
-  const ring = `linear-gradient(135deg, hsl(${hue} 88% 58%), hsl(${(hue + 48) % 360} 85% 46%))`;
+  const ringColor = rgbToCss(participant.color);
+  const ring = `linear-gradient(135deg, ${ringColor}, color-mix(in srgb, ${ringColor} 65%, white))`;
 
   return (
     <div
@@ -77,13 +67,10 @@ export function Participants() {
       id: user.id,
       name: user.info.name || "Teammate",
       picture: user.info.picture,
+      color: user.presence.color,
     });
   }
 
-  const usedHues = new Set<number>();
-  const hues = activeParticipants.map((participant) =>
-    getHue(participant.id, usedHues),
-  );
   const overflow = activeParticipants.length > 3;
   const visibleParticipants = overflow
     ? activeParticipants.slice(0, 3)
@@ -100,7 +87,6 @@ export function Participants() {
           <Avatar
             key={participant.id}
             participant={participant}
-            hue={hues[index]}
             moreCount={overflow && index === 2 ? activeParticipants.length - 2 : undefined}
           />
         ))}

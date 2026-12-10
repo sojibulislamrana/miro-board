@@ -1,14 +1,20 @@
+import type { LiveList, LiveObject } from "@liveblocks/client";
+import type { CanvasLayer, Point, RgbColor } from "@/lib/canvas";
+
 // Define Liveblocks types for your application
 // https://liveblocks.io/docs/api-reference/liveblocks-react#Typing-your-data
 declare global {
   interface Liveblocks {
     // Each user's Presence, for useMyPresence, useOthers, etc.
-    Presence: Record<string, never>;
-    // Add presence fields here, such as: cursor: { x: number; y: number }.
+    Presence: {
+      cursor: Point | null;
+      color: RgbColor;
+    };
 
     // The Storage tree for the room, for useMutation, useStorage, etc.
-    Storage: Record<string, never>;
-    // Add shared room storage fields here when needed.
+    Storage: {
+      layers: LiveList<LiveObject<CanvasLayer>>;
+    };
 
     // Custom user info set when authenticating with a secret key
     UserMeta: {
