@@ -67,6 +67,7 @@ export function PenStrokeLayer({
       strokeWidth={width}
       strokeLinecap="round"
       strokeLinejoin="round"
+      style={{ filter: "drop-shadow(0 1.5px 1.5px rgb(15 23 42 / 0.2))" }}
     />
   );
 }

@@ -36,6 +36,7 @@ export function StickyNoteLayerView({
         fill={fill}
         stroke="rgb(234 179 8 / 0.55)"
         strokeWidth={1}
+        style={{ filter: "drop-shadow(0 2px 2px rgb(15 23 42 / 0.18))" }}
       />
       <foreignObject
         x={layer.x + 12}

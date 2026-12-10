@@ -48,6 +48,7 @@ import {
   PenStrokeLayer,
   usePenTool,
 } from "./_components/tools/pen-tool";
+import { ShapeFloatingToolbar } from "./_components/tools/shape-tool";
 
 interface CanvasProps {
   boardId: string;
@@ -116,16 +117,6 @@ function fitTextFontSize(
       innerHeight / (lines.length * 1.25),
     ),
   );
-}
-
-function rgbToHex([red, green, blue]: readonly [number, number, number]) {
-  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  return [1, 3, 5].map((index) =>
-    Number.parseInt(hex.slice(index, index + 2), 16),
-  ) as [number, number, number];
 }
 
 function pointToSegmentDistance(point: Point, start: Point, end: Point) {
@@ -244,6 +235,17 @@ export function Canvas({ boardId }: CanvasProps) {
     }
   }, []);
 
+  const reorderLayer = useMutation(
+    ({ storage }, layerId: string, edge: "front" | "back") => {
+      const liveLayers = storage.get("layers");
+      const index = Array.from({ length: liveLayers.length }, (_, current) => current)
+        .find((current) => liveLayers.get(current)?.get("id") === layerId);
+      if (index !== undefined)
+        liveLayers.move(index, edge === "front" ? liveLayers.length - 1 : 0);
+    },
+    [],
+  );
+
   const textTool = useTextTool(layers, updateLayer, deleteLayers, (id) => setSelectedIds([id]));
   const penTool = usePenTool();
   const { editingId, draftText, setDraftText, beginEditing, beginNew, finishEditing } = textTool;
@@ -301,6 +303,12 @@ export function Canvas({ boardId }: CanvasProps) {
     addLayer({ ...layer, id } as CanvasLayer);
     setSelectedIds([id]);
     return id;
+  };
+
+  const removeLayer = (layerId: string) => {
+    if (editingId === layerId) finishEditing(true);
+    deleteLayers([layerId]);
+    setSelectedIds((ids) => ids.filter((id) => id !== layerId));
   };
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -366,6 +374,22 @@ export function Canvas({ boardId }: CanvasProps) {
       eraseAt(origin, 14 / camera.scale);
       setMode({ mode: "None" });
       return;
+    }
+
+    if (layerId) {
+      const clicked = layers.find((item) => item.id === layerId);
+      if (clicked && (clicked.type === "rectangle" || clicked.type === "ellipse")) {
+        setSelectedIds([layerId]);
+        if (event.detail >= 2) {
+          beginEditing(clicked);
+          setMode({ mode: "None" });
+          return;
+        }
+        if (tool !== "select") {
+          setMode({ mode: "None" });
+          return;
+        }
+      }
     }
 
     if (tool === "select" && layerId && event.shiftKey) {
@@ -773,84 +797,23 @@ export function Canvas({ boardId }: CanvasProps) {
             layer={selectedLayers[0] as unknown as EditableLayer}
             camera={camera}
             updateLayer={updateLayer}
+            onBringToFront={() => reorderLayer(selectedLayers[0].id, "front")}
+            onSendToBack={() => reorderLayer(selectedLayers[0].id, "back")}
+            onDelete={() => removeLayer(selectedLayers[0].id)}
           />
         )}
 
       {selectedLayers.length === 1 &&
-        (selectedLayers[0].type === "rectangle" ||
-          selectedLayers[0].type === "ellipse") && editingId !== selectedLayers[0].id && (
-          <div
-            className="absolute z-30 flex items-center gap-2 rounded-lg border bg-white px-2 py-1 text-xs shadow-xl"
-            style={{
-              left: camera.x + selectedLayers[0].x * camera.scale,
-              top: camera.y + selectedLayers[0].y * camera.scale - 54,
-            }}
-            onPointerDown={(event) => event.stopPropagation()}
-          >
-            <label className="flex items-center gap-1">
-              Fill
-              <input
-                aria-label="Shape fill color"
-                className="size-7"
-                type="color"
-                value={rgbToHex(selectedLayers[0].fill)}
-                onChange={(event) =>
-                  updateLayer(selectedLayers[0].id, {
-                    fill: hexToRgb(event.target.value),
-                  })
-                }
-              />
-            </label>
-            <label className="flex items-center gap-1">
-              Border
-              <input
-                aria-label="Shape border color"
-                className="size-7"
-                type="color"
-                value={String(
-                  selectedLayers[0].strokeColor ??
-                    rgbToHex(selectedLayers[0].fill),
-                )}
-                onChange={(event) =>
-                  updateLayer(selectedLayers[0].id, {
-                    strokeColor: event.target.value,
-                  })
-                }
-              />
-            </label>
-            <label className="flex items-center gap-1">
-              Width
-              <input
-                aria-label="Shape border width"
-                className="w-16"
-                type="range"
-                min={0}
-                max={12}
-                value={Number(selectedLayers[0].strokeWidth ?? 2)}
-                onChange={(event) =>
-                  updateLayer(selectedLayers[0].id, {
-                    strokeWidth: Number(event.target.value),
-                  })
-                }
-              />
-            </label>
-            <label className="flex items-center gap-1">
-              Opacity
-              <input
-                aria-label="Shape fill opacity"
-                className="w-16"
-                type="range"
-                min={0}
-                max={100}
-                value={Number(selectedLayers[0].fillOpacity ?? 1) * 100}
-                onChange={(event) =>
-                  updateLayer(selectedLayers[0].id, {
-                    fillOpacity: Number(event.target.value) / 100,
-                  })
-                }
-              />
-            </label>
-          </div>
+        (selectedLayers[0].type === "rectangle" || selectedLayers[0].type === "ellipse") &&
+        editingId !== selectedLayers[0].id && (
+          <ShapeFloatingToolbar
+            layer={selectedLayers[0]}
+            camera={camera}
+            updateLayer={updateLayer}
+            onBringToFront={() => reorderLayer(selectedLayers[0].id, "front")}
+            onSendToBack={() => reorderLayer(selectedLayers[0].id, "back")}
+            onDelete={() => removeLayer(selectedLayers[0].id)}
+          />
         )}
 
       {editingId && (() => {
@@ -917,6 +880,7 @@ export function Canvas({ boardId }: CanvasProps) {
                     fillOpacity={Number(layer.fillOpacity ?? 1)}
                     stroke={String(layer.strokeColor ?? fill)}
                     strokeWidth={Number(layer.strokeWidth ?? 2)}
+                    style={{ filter: "drop-shadow(0 2px 2px rgb(15 23 42 / 0.18))" }}
                   />
                   <ShapeTextLayerView layer={layer as unknown as EditableLayer} />
                 </g>
@@ -943,6 +907,7 @@ export function Canvas({ boardId }: CanvasProps) {
                   fillOpacity={Number(layer.fillOpacity ?? 1)}
                   stroke={String(layer.strokeColor ?? fill)}
                   strokeWidth={Number(layer.strokeWidth ?? 2)}
+                  style={{ filter: "drop-shadow(0 2px 2px rgb(15 23 42 / 0.18))" }}
                 />
                 <ShapeTextLayerView layer={layer as unknown as EditableLayer} />
               </g>

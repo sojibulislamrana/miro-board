@@ -11,6 +11,9 @@ import {
 } from "lucide-react";
 
 import type { CanvasLayer, Camera, LayerType } from "@/lib/canvas";
+import { hexToRgb, rgbToHex } from "@/lib/canvas";
+import { LayerOrderActions, PresetColorPicker } from "./shape-tool";
+import { useFloatingToolbarPosition } from "./use-floating-toolbar-position";
 
 export type EditableLayer = {
   id: string;
@@ -229,31 +232,67 @@ export function TextFormattingToolbar({
   layer,
   camera,
   updateLayer,
+  onBringToFront,
+  onSendToBack,
+  onDelete,
 }: {
   layer: EditableLayer;
   camera: Camera;
   updateLayer: TextMutation;
+  onBringToFront: () => void;
+  onSendToBack: () => void;
+  onDelete: () => void;
 }) {
-  const position = {
+  const anchorTop = camera.y + layer.y * camera.scale;
+  const anchor = {
     left: camera.x + layer.x * camera.scale,
-    top: camera.y + layer.y * camera.scale - 58,
+    top: anchorTop,
+    bottom: anchorTop + layer.height * camera.scale,
   };
+  const { ref, position } = useFloatingToolbarPosition(anchor, 8);
 
   return (
     <div
-      className="absolute z-30 flex items-center gap-1 rounded-lg border bg-white p-1.5 shadow-xl"
+      ref={ref}
+      className="absolute z-30 flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-xl shadow-slate-900/10 backdrop-blur"
       style={position}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <select
         aria-label="Font family"
-        className="h-8 rounded border px-2 text-xs"
+        className="h-8 w-40 rounded border px-2 text-xs"
         value={String(layer.fontFamily ?? "Inter, sans-serif")}
         onChange={(event) => updateLayer(layer.id, { fontFamily: event.target.value })}
       >
-        <option>Inter, sans-serif</option><option>Arial, sans-serif</option>
-        <option>Georgia, serif</option><option>monospace</option>
+        <optgroup label="Sans serif">
+          <option value="Inter, sans-serif">Inter</option>
+          <option value="Arial, Helvetica, sans-serif">Arial</option>
+          <option value="Verdana, sans-serif">Verdana</option>
+          <option value="Tahoma, sans-serif">Tahoma</option>
+          <option value="Trebuchet MS, sans-serif">Trebuchet</option>
+        </optgroup>
+        <optgroup label="Serif">
+          <option value="Georgia, serif">Georgia</option>
+          <option value="Times New Roman, serif">Times New Roman</option>
+        </optgroup>
+        <optgroup label="Monospace">
+          <option value="monospace">Monospace</option>
+          <option value="Courier New, monospace">Courier New</option>
+        </optgroup>
+        <optgroup label="Handwriting">
+          <option value="Comic Sans MS, Segoe Print, cursive">Casual handwriting</option>
+          <option value="Segoe Print, Bradley Hand, cursive">Handwritten print</option>
+          <option value="Bradley Hand, Segoe Print, cursive">Handwritten</option>
+          <option value="cursive">System cursive</option>
+        </optgroup>
       </select>
+      {layer.type === "note" && (
+        <PresetColorPicker
+          label="Sticky note color"
+          value={rgbToHex(layer.fill)}
+          onChange={(color) => updateLayer(layer.id, { fill: hexToRgb(color) })}
+        />
+      )}
       <input
         aria-label="Font size"
         className="h-8 w-24 rounded border px-2 text-xs"
@@ -276,6 +315,11 @@ export function TextFormattingToolbar({
       <button aria-label="Align left" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(layer.id, { align: "left" })}><AlignLeft size={16} /></button>
       <button aria-label="Align center" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(layer.id, { align: "center" })}><AlignCenter size={16} /></button>
       <button aria-label="Align right" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(layer.id, { align: "right" })}><AlignRight size={16} /></button>
+      <LayerOrderActions
+        onBringToFront={onBringToFront}
+        onSendToBack={onSendToBack}
+        onDelete={onDelete}
+      />
     </div>
   );
 }

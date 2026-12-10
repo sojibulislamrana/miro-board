@@ -84,3 +84,11 @@ export function getUserColor(id: string): RgbColor {
 export function rgbToCss([red, green, blue]: readonly [number, number, number]) {
   return `rgb(${red} ${green} ${blue})`;
 }
+
+export function rgbToHex([red, green, blue]: readonly [number, number, number]) {
+  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export function hexToRgb(hex: string): RgbColor {
+  return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)) as RgbColor;
+}

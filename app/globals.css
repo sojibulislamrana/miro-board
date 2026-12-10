@@ -133,3 +133,31 @@ body,
     @apply font-sans;
   }
 }
+
+.board-style-slider {
+  appearance: none;
+  width: 88px;
+  height: 4px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.board-style-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #0284c7;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 25%);
+}
+
+.board-style-slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #0284c7;
+  box-shadow: 0 1px 4px rgb(15 23 42 / 25%);
+}
