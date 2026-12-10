@@ -13,7 +13,10 @@ declare global {
     // Custom user info set when authenticating with a secret key
     UserMeta: {
       id: string;
-      info: Record<string, never>;
+      info: {
+        name: string;
+        picture: string;
+      };
     };
 
     // Custom events, for useBroadcastEvent, useEventListener

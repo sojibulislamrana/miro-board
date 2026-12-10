@@ -32,7 +32,7 @@ export function Canvas({ boardId }: CanvasProps) {
 
   return (
     <main className="min-h-dvh p-5 sm:p-8 bg-neutral-100 touch-none">
-      <Info />
+      <Info boardId={board._id} boardTitle={board.title} />
       <Participants />
       <Toolbar />
     </main>

@@ -17,6 +17,8 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        board:
+          "border border-amber-200/80 bg-white/90 text-slate-800 shadow-md shadow-amber-950/5 backdrop-blur-md hover:-translate-y-px hover:border-amber-300 hover:bg-amber-50 hover:shadow-lg hover:shadow-amber-950/10 dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-100 dark:hover:border-amber-800 dark:hover:bg-slate-800",
       },
       size: {
         default:

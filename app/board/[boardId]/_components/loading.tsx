@@ -1,5 +1,5 @@
+"use client";
 import { Loader } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Info } from "./info";
 import { Participants } from "./participant";
 import { Toolbar } from "./toolbar";

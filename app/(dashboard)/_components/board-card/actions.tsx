@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal, Copy, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Menu, Copy, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "@/convex/_generated/api";
@@ -38,9 +38,18 @@ import type { Id } from "@/convex/_generated/dataModel";
 interface BoardCardActionsProps {
   boardId: Id<"boards">;
   title: string;
+  triggerIcon?: "more" | "menu";
+  boardStyle?: boolean;
+  onDeleted?: () => void;
 }
 
-export function BoardCardActions({ boardId, title }: BoardCardActionsProps) {
+export function BoardCardActions({
+  boardId,
+  title,
+  triggerIcon = "more",
+  boardStyle = false,
+  onDeleted,
+}: BoardCardActionsProps) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [newTitle, setNewTitle] = useState(title);
@@ -74,6 +83,7 @@ export function BoardCardActions({ boardId, title }: BoardCardActionsProps) {
       await removeBoard({ boardId });
       toast.success("Board deleted", { id: toastId });
       setDeleteOpen(false);
+      onDeleted?.();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete board", { id: toastId });
     }
@@ -86,15 +96,20 @@ export function BoardCardActions({ boardId, title }: BoardCardActionsProps) {
           render={
             <Button
               type="button"
-              variant="secondary"
-              size="icon"
+              variant={boardStyle ? "ghost" : "secondary"}
+              size={boardStyle ? "icon-sm" : "icon"}
               aria-label={`Actions for ${title}`}
-              className="size-8 rounded-full bg-background/95 text-foreground shadow-sm hover:bg-background"
+              title={boardStyle ? "Board options" : undefined}
+              className={boardStyle ? "rounded-lg text-slate-700 hover:bg-amber-50 dark:text-slate-700 dark:hover:bg-amber-50" : "size-8 rounded-full bg-background/95 text-foreground shadow-sm hover:bg-background"}
               onClick={(event) => event.stopPropagation()}
             />
           }
         >
-          <MoreHorizontal className="size-4" aria-hidden="true" />
+          {triggerIcon === "menu" ? (
+            <Menu className="size-4" aria-hidden="true" />
+          ) : (
+            <MoreHorizontal className="size-4" aria-hidden="true" />
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="bottom" className="w-44">
           <DropdownMenuItem onClick={copyLink}>

@@ -1,9 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
-import { ClientSideSuspense } from "@liveblocks/react";
-import { RoomProvider } from "@liveblocks/react";
-import { Divide } from "lucide-react";
+import { ClientSideSuspense, RoomProvider } from "@liveblocks/react/suspense";
 
 interface RoomProps {
   children: ReactNode;

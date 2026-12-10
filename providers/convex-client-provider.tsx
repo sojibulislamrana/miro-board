@@ -29,7 +29,7 @@ export const ConvexClientProvider = ({
       <ConvexProviderWithClerk useAuth={useAuth} client={convex}>
         <Authenticated>
           <LiveblocksProvider
-            publicApiKey={process.env.NEXT_PUBLIC_LIVEBLOCKS_PUBLIC_KEY!}
+            authEndpoint="/api/liveblocks-auth"
           >
             {children}
           </LiveblocksProvider>
