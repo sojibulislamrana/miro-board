@@ -774,7 +774,7 @@ export function Canvas({ boardId }: CanvasProps) {
         backgroundSize: `${24 * camera.scale}px ${24 * camera.scale}px`,
       }}
     >
-      <Info boardId={board._id} boardTitle={board.title} />
+      <Info boardId={board._id} boardTitle={board.title} orgId={board.orgId} svgRef={svgRef} />
       <Participants />
       <Toolbar
         activeTool={tool}

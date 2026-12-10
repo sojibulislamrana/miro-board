@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { Hint } from "@/components/hint";
@@ -17,9 +17,11 @@ import { BoardCardActions } from "../../../(dashboard)/_components/board-card/ac
 interface InfoProps {
   boardId: Id<"boards">;
   boardTitle: string;
+  orgId: string;
+  svgRef: RefObject<SVGSVGElement | null>;
 }
 
-export function Info({ boardId, boardTitle }: InfoProps) {
+export function Info({ boardId, boardTitle, orgId, svgRef }: InfoProps) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(boardTitle);
@@ -130,6 +132,8 @@ export function Info({ boardId, boardTitle }: InfoProps) {
       <BoardCardActions
         boardId={boardId}
         title={boardTitle}
+        orgId={orgId}
+        svgRef={svgRef}
         triggerIcon="menu"
         boardStyle
         onDeleted={() => router.push("/")}
