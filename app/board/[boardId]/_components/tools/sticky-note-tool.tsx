@@ -1,5 +1,5 @@
 import type { CanvasLayer, Point } from "@/lib/canvas";
-import type { EditableLayer } from "./text-tool";
+import { RichTextContent, type EditableLayer } from "./text-tool";
 import { rgbToCss } from "@/lib/canvas";
 
 const NOTE_FILL: [number, number, number] = [254, 240, 138];
@@ -47,7 +47,8 @@ export function StickyNoteLayerView({
       >
         <div
           style={{
-            color: editing ? "transparent" : String(layer.textColor ?? "#1e293b"),
+            color: String(layer.textColor ?? "#1e293b"),
+            opacity: editing ? 0 : 1,
             fontSize: Number(layer.fontSize ?? 16),
             fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"),
             fontWeight: layer.bold ? "bold" : "normal",
@@ -57,15 +58,7 @@ export function StickyNoteLayerView({
             overflowWrap: "anywhere",
           }}
         >
-          <span
-            style={{
-              backgroundColor: String(layer.highlightColor ?? "transparent"),
-              boxDecorationBreak: "clone",
-              WebkitBoxDecorationBreak: "clone",
-            }}
-          >
-            {layer.value ?? "Type something"}
-          </span>
+          <RichTextContent layer={layer} />
         </div>
       </foreignObject>
       <text x={layer.x + 12} y={layer.y + 26} fill="transparent" fontSize={16}>

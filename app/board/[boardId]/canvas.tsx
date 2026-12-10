@@ -246,9 +246,9 @@ export function Canvas({ boardId }: CanvasProps) {
     [],
   );
 
-  const textTool = useTextTool(layers, updateLayer, deleteLayers, (id) => setSelectedIds([id]));
+  const textTool = useTextTool(layers, updateLayer, deleteLayers, (id) => setSelectedIds([id]), camera.scale);
   const penTool = usePenTool();
-  const { editingId, draftText, setDraftText, beginEditing, beginNew, finishEditing } = textTool;
+  const { editingId, draftRichText, editorRef, handleEditorInput, captureSelection, applyInlineFormat, beginEditing, beginNew, finishEditing } = textTool;
   const { color: penColor, setColor: setPenColor, width: penWidth, setWidth: setPenWidth, points: penPoints } = penTool;
 
   const eraseAt = (point: Point, radius: number) => {
@@ -797,6 +797,8 @@ export function Canvas({ boardId }: CanvasProps) {
             layer={selectedLayers[0] as unknown as EditableLayer}
             camera={camera}
             updateLayer={updateLayer}
+            applyInlineFormat={editingId === selectedLayers[0].id ? applyInlineFormat : undefined}
+            onCaptureSelection={editingId === selectedLayers[0].id ? captureSelection : undefined}
             onBringToFront={() => reorderLayer(selectedLayers[0].id, "front")}
             onSendToBack={() => reorderLayer(selectedLayers[0].id, "back")}
             onDelete={() => removeLayer(selectedLayers[0].id)}
@@ -823,9 +825,17 @@ export function Canvas({ boardId }: CanvasProps) {
           <TextEditorOverlay
             layer={layer as unknown as EditableLayer}
             camera={camera}
-            value={draftText}
-            onChange={setDraftText}
-            onBlur={() => finishEditing()}
+            richText={draftRichText}
+            editorRef={editorRef}
+            onEditorInput={handleEditorInput}
+            onCaptureSelection={captureSelection}
+            onBlur={(event) => {
+              if ((event.relatedTarget as HTMLElement | null)?.closest?.("[data-text-toolbar]")) return;
+              window.setTimeout(() => {
+                if (document.activeElement instanceof HTMLElement && document.activeElement.closest("[data-text-toolbar]")) return;
+                finishEditing();
+              }, 0);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();
