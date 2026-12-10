@@ -129,6 +129,41 @@ export function TextLayerView({
   );
 }
 
+export function ShapeTextLayerView({ layer }: { layer: EditableLayer }) {
+  if (!layer.value) return null;
+  return (
+    <foreignObject
+      x={layer.x}
+      y={layer.y}
+      width={layer.width}
+      height={layer.height}
+      style={{ pointerEvents: "none" }}
+    >
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 8,
+          boxSizing: "border-box",
+          color: String(layer.textColor ?? "#1e293b"),
+          fontSize: Number(layer.fontSize ?? 20),
+          fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"),
+          fontWeight: layer.bold ? "bold" : "normal",
+          fontStyle: layer.italic ? "italic" : "normal",
+          textAlign: "center",
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+        }}
+      >
+        {layer.value}
+      </div>
+    </foreignObject>
+  );
+}
+
 export function TextEditorOverlay({
   layer,
   camera,
@@ -146,8 +181,9 @@ export function TextEditorOverlay({
   onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onHeightChange: (height: number) => void;
 }) {
+  const isShape = layer.type === "rectangle" || layer.type === "ellipse";
   const inset = layer.type === "note" ? 12 : 0;
-  const fontSize = Number(layer.fontSize ?? (layer.type === "note" ? 16 : 22));
+  const fontSize = Number(layer.fontSize ?? (layer.type === "note" ? 16 : isShape ? 20 : 22));
 
   return (
     <textarea
@@ -168,18 +204,22 @@ export function TextEditorOverlay({
       }}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className="absolute z-30 resize-none overflow-hidden rounded border border-blue-500 bg-transparent p-1 text-slate-900 shadow-none outline-none placeholder:text-slate-500"
+      className="absolute z-30 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-slate-900 shadow-none outline-none ring-0 placeholder:text-slate-500 focus:ring-0"
       style={{
         left: camera.x + (layer.x + inset) * camera.scale,
-        top: camera.y + (layer.y + (layer.type === "text" ? 2 : inset)) * camera.scale,
+        top: camera.y + (layer.y + inset) * camera.scale,
         width: (layer.width - inset * 2) * camera.scale,
         height: (layer.height - inset * 2) * camera.scale,
         fontSize: fontSize * camera.scale,
+        paddingTop: isShape
+          ? Math.max(0, (layer.height - fontSize * 1.2) / 2) * camera.scale
+          : undefined,
         fontFamily: String(layer.fontFamily ?? "Inter, sans-serif"),
         fontWeight: layer.bold ? "bold" : "normal",
         fontStyle: layer.italic ? "italic" : "normal",
-        textAlign: layer.align === "center" || layer.align === "right" ? layer.align : "left",
+        textAlign: isShape ? "center" : layer.align === "center" || layer.align === "right" ? layer.align : "left",
         color: String(layer.textColor ?? "#1e293b"),
+        caretColor: String(layer.textColor ?? "#1e293b"),
       }}
     />
   );
@@ -196,7 +236,7 @@ export function TextFormattingToolbar({
 }) {
   const position = {
     left: camera.x + layer.x * camera.scale,
-    top: camera.y + layer.y * camera.scale - 50,
+    top: camera.y + layer.y * camera.scale - 58,
   };
 
   return (
@@ -216,11 +256,11 @@ export function TextFormattingToolbar({
       </select>
       <input
         aria-label="Font size"
-        className="h-8 w-14 rounded border px-2 text-xs"
+        className="h-8 w-24 rounded border px-2 text-xs"
         type="number"
         min={8}
         max={160}
-        value={Number(layer.fontSize ?? (layer.type === "note" ? 16 : 22))}
+        value={Math.round(Number(layer.fontSize ?? (layer.type === "note" ? 16 : 22)))}
         onChange={(event) => updateLayer(layer.id, { fontSize: Math.max(8, Number(event.target.value)) })}
       />
       <input

@@ -33,6 +33,7 @@ import {
   TextEditorOverlay,
   TextFormattingToolbar,
   TextLayerView,
+  ShapeTextLayerView,
   useTextTool,
   type EditableLayer,
   createTextLayer,
@@ -766,7 +767,8 @@ export function Canvas({ boardId }: CanvasProps) {
       />
 
       {selectedLayers.length === 1 &&
-        (selectedLayers[0].type === "text" || selectedLayers[0].type === "note") && (
+        ((selectedLayers[0].type === "text" || selectedLayers[0].type === "note") ||
+          ((selectedLayers[0].type === "rectangle" || selectedLayers[0].type === "ellipse") && editingId === selectedLayers[0].id)) && (
           <TextFormattingToolbar
             layer={selectedLayers[0] as unknown as EditableLayer}
             camera={camera}
@@ -776,12 +778,12 @@ export function Canvas({ boardId }: CanvasProps) {
 
       {selectedLayers.length === 1 &&
         (selectedLayers[0].type === "rectangle" ||
-          selectedLayers[0].type === "ellipse") && (
+          selectedLayers[0].type === "ellipse") && editingId !== selectedLayers[0].id && (
           <div
             className="absolute z-30 flex items-center gap-2 rounded-lg border bg-white px-2 py-1 text-xs shadow-xl"
             style={{
               left: camera.x + selectedLayers[0].x * camera.scale,
-              top: camera.y + selectedLayers[0].y * camera.scale - 46,
+              top: camera.y + selectedLayers[0].y * camera.scale - 54,
             }}
             onPointerDown={(event) => event.stopPropagation()}
           >
@@ -853,7 +855,7 @@ export function Canvas({ boardId }: CanvasProps) {
 
       {editingId && (() => {
         const layer = layers.find((item) => item.id === editingId);
-        if (!layer || (layer.type !== "text" && layer.type !== "note")) return null;
+          if (!layer || !["text", "note", "rectangle", "ellipse"].includes(layer.type)) return null;
         return (
           <TextEditorOverlay
             layer={layer as unknown as EditableLayer}
@@ -893,7 +895,7 @@ export function Canvas({ boardId }: CanvasProps) {
             .closest("[data-layer-id]")
             ?.getAttribute("data-layer-id");
           const layer = layers.find((item) => item.id === layerId);
-          if (layer && (layer.type === "text" || layer.type === "note")) {
+          if (layer && ["text", "note", "rectangle", "ellipse"].includes(layer.type)) {
             beginEditing(layer);
           }
         }}
@@ -905,18 +907,19 @@ export function Canvas({ boardId }: CanvasProps) {
             const fill = rgbToCss(layer.fill);
             if (layer.type === "ellipse") {
               return (
-                <ellipse
-                  key={layer.id}
-                  data-layer-id={layer.id}
-                  cx={layer.x + layer.width / 2}
-                  cy={layer.y + layer.height / 2}
-                  rx={Math.abs(layer.width / 2)}
-                  ry={Math.abs(layer.height / 2)}
-                  fill={fill}
-                  fillOpacity={Number(layer.fillOpacity ?? 1)}
-                  stroke={String(layer.strokeColor ?? fill)}
-                  strokeWidth={Number(layer.strokeWidth ?? 2)}
-                />
+                <g key={layer.id} data-layer-id={layer.id}>
+                  <ellipse
+                    cx={layer.x + layer.width / 2}
+                    cy={layer.y + layer.height / 2}
+                    rx={Math.abs(layer.width / 2)}
+                    ry={Math.abs(layer.height / 2)}
+                    fill={fill}
+                    fillOpacity={Number(layer.fillOpacity ?? 1)}
+                    stroke={String(layer.strokeColor ?? fill)}
+                    strokeWidth={Number(layer.strokeWidth ?? 2)}
+                  />
+                  <ShapeTextLayerView layer={layer as unknown as EditableLayer} />
+                </g>
               );
             }
             if (layer.type === "path") {
@@ -929,19 +932,20 @@ export function Canvas({ boardId }: CanvasProps) {
               return <StickyNoteLayerView key={layer.id} layer={layer as unknown as EditableLayer} editing={editingId === layer.id} />;
             }
             return (
-              <rect
-                key={layer.id}
-                data-layer-id={layer.id}
-                x={layer.x}
-                y={layer.y}
-                width={layer.width}
-                height={layer.height}
-                rx={4}
-                fill={fill}
-                fillOpacity={Number(layer.fillOpacity ?? 1)}
-                stroke={String(layer.strokeColor ?? fill)}
-                strokeWidth={Number(layer.strokeWidth ?? 2)}
-              />
+              <g key={layer.id} data-layer-id={layer.id}>
+                <rect
+                  x={layer.x}
+                  y={layer.y}
+                  width={layer.width}
+                  height={layer.height}
+                  rx={4}
+                  fill={fill}
+                  fillOpacity={Number(layer.fillOpacity ?? 1)}
+                  stroke={String(layer.strokeColor ?? fill)}
+                  strokeWidth={Number(layer.strokeWidth ?? 2)}
+                />
+                <ShapeTextLayerView layer={layer as unknown as EditableLayer} />
+              </g>
             );
           })}
 
