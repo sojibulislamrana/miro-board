@@ -57,7 +57,15 @@ export function StickyNoteLayerView({
             overflowWrap: "anywhere",
           }}
         >
-          {layer.value ?? "Type something"}
+          <span
+            style={{
+              backgroundColor: String(layer.highlightColor ?? "transparent"),
+              boxDecorationBreak: "clone",
+              WebkitBoxDecorationBreak: "clone",
+            }}
+          >
+            {layer.value ?? "Type something"}
+          </span>
         </div>
       </foreignObject>
       <text x={layer.x + 12} y={layer.y + 26} fill="transparent" fontSize={16}>
