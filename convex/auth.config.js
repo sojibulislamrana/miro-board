@@ -1,9 +1,7 @@
-import { env } from "./_generated/server";
-
 export default {
   providers: [
     {
-      domain: "https://smiling-labrador-3378.clerk.accounts.dev",
+      domain: process.env.CLERK_FRONTEND_API_URL,
       applicationID: "convex",
     },
   ],
