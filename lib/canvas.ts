@@ -32,6 +32,7 @@ export type CanvasLayer = {
 export type CanvasMode =
   | { mode: "None" }
   | { mode: "Pressing"; origin: Point }
+  | { mode: "TextPress"; origin: Point; layerId: string; initial: Point }
   | { mode: "SelectionNet"; origin: Point; current: Point }
   | {
       mode: "Translating";

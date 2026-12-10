@@ -81,6 +81,23 @@ function fitTextFontSize(layer: CanvasLayer, width: number, height: number) {
   return Math.max(8, Math.min(160, innerWidth / maxLineWidth, innerHeight / (lines.length * 1.25)));
 }
 
+function rgbToHex([red, green, blue]: [number, number, number]) {
+  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16)) as [number, number, number];
+}
+
+function pointToSegmentDistance(point: Point, start: Point, end: Point) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (!lengthSquared) return Math.hypot(point.x - start.x, point.y - start.y);
+  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+}
+
 function intersects(a: ReturnType<typeof normalizedBox>, b: ReturnType<typeof normalizedBox>) {
   return a.x <= b.x + b.width && a.x + a.width >= b.x &&
     a.y <= b.y + b.height && a.y + a.height >= b.y;
@@ -100,6 +117,7 @@ export function Canvas({ boardId }: CanvasProps) {
   const [draftText, setDraftText] = useState("");
   const [penColor, setPenColor] = useState("#2563eb");
   const [penWidth, setPenWidth] = useState(4);
+  const [eraserPosition, setEraserPosition] = useState<Point | null>(null);
   const spacePressedRef = useRef(false);
   const cursorFrame = useRef<number | null>(null);
   const pendingCursor = useRef<Point | null>(null);
@@ -145,6 +163,22 @@ export function Canvas({ boardId }: CanvasProps) {
       if (index >= 0) liveLayers.delete(index);
     }
   }, []);
+
+  const eraseAt = (point: Point, radius: number) => {
+    const hit = [...layers].reverse().find((layer) => {
+      if (layer.type === "path" && layer.points?.length) {
+        const points = layer.points.map(([x, y]) => ({ x, y }));
+        return points.slice(1).some((end, index) =>
+          pointToSegmentDistance(point, points[index], end) <= radius + Number(layer.strokeWidth ?? 4) / 2,
+        );
+      }
+      const bounds = layerBounds(layer);
+      const nearestX = Math.max(bounds.x, Math.min(point.x, bounds.x + bounds.width));
+      const nearestY = Math.max(bounds.y, Math.min(point.y, bounds.y + bounds.height));
+      return Math.hypot(point.x - nearestX, point.y - nearestY) <= radius;
+    });
+    if (hit) deleteLayers([hit.id]);
+  };
 
   const screenToWorld = useCallback(
     (clientX: number, clientY: number): Point => {
@@ -246,11 +280,18 @@ export function Canvas({ boardId }: CanvasProps) {
       return;
     }
 
-    if (layerId && tool !== "select") {
+    if (tool === "eraser") {
+      setEraserPosition({ x: event.clientX, y: event.clientY });
+      eraseAt(origin, 14 / camera.scale);
+      setMode({ mode: "None" });
+      return;
+    }
+
+    if (layerId) {
       const clickedLayer = layers.find((item) => item.id === layerId);
       if (clickedLayer && (clickedLayer.type === "text" || clickedLayer.type === "note")) {
         setSelectedIds([layerId]);
-        setMode({ mode: "None" });
+        setMode({ mode: "TextPress", origin, layerId, initial: { x: clickedLayer.x, y: clickedLayer.y } });
         return;
       }
     }
@@ -284,13 +325,6 @@ export function Canvas({ boardId }: CanvasProps) {
       return;
     }
 
-    if (tool === "eraser") {
-      const targetLayer = layers.find((layer) => layer.id === layerId);
-      if (targetLayer?.type === "path") deleteLayers([targetLayer.id]);
-      setMode({ mode: "None" });
-      return;
-    }
-
     if (tool === "text" || tool === "note") {
       const isNote = tool === "note";
       const id = createLayer({
@@ -317,10 +351,19 @@ export function Canvas({ boardId }: CanvasProps) {
     updateCursor(current);
 
     if (tool === "eraser") {
-      const element = document.elementFromPoint(event.clientX, event.clientY) as Element | null;
-      const id = element?.closest("[data-layer-id]")?.getAttribute("data-layer-id");
-      const targetLayer = layers.find((layer) => layer.id === id);
-      if (targetLayer?.type === "path") deleteLayers([targetLayer.id]);
+      setEraserPosition({ x: event.clientX, y: event.clientY });
+      if (event.buttons & 1) eraseAt(current, 14 / camera.scale);
+    }
+
+    if (mode.mode === "TextPress") {
+      if (Math.hypot(current.x - mode.origin.x, current.y - mode.origin.y) > 3 / camera.scale) {
+        const delta = { x: current.x - mode.origin.x, y: current.y - mode.origin.y };
+        const initial = { id: mode.layerId, ...mode.initial };
+        pause();
+        setMode({ mode: "Translating", origin: mode.origin, layerIds: [mode.layerId], initialPositions: [initial] });
+        updateLayer(mode.layerId, { x: mode.initial.x + delta.x, y: mode.initial.y + delta.y });
+      }
+      return;
     }
 
     if (mode.mode === "None" || mode.mode === "Pressing") return;
@@ -370,7 +413,10 @@ export function Canvas({ boardId }: CanvasProps) {
   const finishPointer = (event: React.PointerEvent<SVGSVGElement>) => {
     const current = screenToWorld(event.clientX, event.clientY);
 
-    if (mode.mode === "Inserting") {
+    if (mode.mode === "TextPress") {
+      const layer = layers.find((item) => item.id === mode.layerId);
+      if (layer) beginEditing(layer);
+    } else if (mode.mode === "Inserting") {
       const box = normalizedBox(mode.origin, current);
       const isClick = box.width < 8 && box.height < 8;
       const width = isClick ? 140 : Math.max(24, box.width);
@@ -430,8 +476,10 @@ export function Canvas({ boardId }: CanvasProps) {
   };
 
   const changeTool = (nextTool: Tool) => {
+    if (editingId) finishEditing();
     setTool(nextTool);
     setMode({ mode: "None" });
+    setEraserPosition(null);
   };
 
   useEffect(() => {
@@ -511,7 +559,7 @@ export function Canvas({ boardId }: CanvasProps) {
     : null;
   const cursor = spacePressed
     ? mode.mode === "Panning" ? "grabbing" : "grab"
-    : tool === "select" ? "default" : "crosshair";
+    : tool === "eraser" ? "none" : tool === "select" ? "default" : "crosshair";
 
   return (
     <main
@@ -539,7 +587,7 @@ export function Canvas({ boardId }: CanvasProps) {
       />
 
       {selectedLayers.length === 1 && (selectedLayers[0].type === "text" || selectedLayers[0].type === "note") && (
-        <div className="absolute z-30 flex items-center gap-1 rounded-lg border bg-white p-1.5 shadow-xl" style={{ left: camera.x + selectedLayers[0].x * camera.scale, top: camera.y + selectedLayers[0].y * camera.scale - 48 }} onPointerDown={(event) => event.stopPropagation()}>
+        <div className="absolute z-30 flex items-center gap-1 rounded-lg border bg-white p-1.5 shadow-xl" style={{ left: camera.x + selectedLayers[0].x * camera.scale, top: camera.y + selectedLayers[0].y * camera.scale - 50 }} onPointerDown={(event) => event.stopPropagation()}>
           <select aria-label="Font family" className="h-8 rounded border px-2 text-xs" value={String(selectedLayers[0].fontFamily ?? "Inter, sans-serif")} onChange={(event) => updateLayer(selectedLayers[0].id, { fontFamily: event.target.value })}><option>Inter, sans-serif</option><option>Arial, sans-serif</option><option>Georgia, serif</option><option>monospace</option></select>
           <input aria-label="Font size" className="h-8 w-14 rounded border px-2 text-xs" type="number" min={8} max={160} value={Number(selectedLayers[0].fontSize ?? (selectedLayers[0].type === "note" ? 16 : 22))} onChange={(event) => updateLayer(selectedLayers[0].id, { fontSize: Math.max(8, Number(event.target.value)) })} />
           <input aria-label="Font color" className="size-8 cursor-pointer" type="color" value={String(selectedLayers[0].textColor ?? "#1e293b")} onChange={(event) => updateLayer(selectedLayers[0].id, { textColor: event.target.value })} />
@@ -547,6 +595,15 @@ export function Canvas({ boardId }: CanvasProps) {
           <button aria-label="Italic" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { italic: !selectedLayers[0].italic })}><Italic size={16} /></button>
           <button aria-label="Add link" className="rounded p-1.5 hover:bg-slate-100" onClick={() => { const link = window.prompt("Link URL", String(selectedLayers[0].link ?? "https://")); if (link !== null) updateLayer(selectedLayers[0].id, { link }); }}><Link2 size={16} /></button>
           <button aria-label="Align left" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { align: "left" })}><AlignLeft size={16} /></button><button aria-label="Align center" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { align: "center" })}><AlignCenter size={16} /></button><button aria-label="Align right" className="rounded p-1.5 hover:bg-slate-100" onClick={() => updateLayer(selectedLayers[0].id, { align: "right" })}><AlignRight size={16} /></button>
+        </div>
+      )}
+
+      {selectedLayers.length === 1 && (selectedLayers[0].type === "rectangle" || selectedLayers[0].type === "ellipse") && (
+        <div className="absolute z-30 flex items-center gap-2 rounded-lg border bg-white px-2 py-1 text-xs shadow-xl" style={{ left: camera.x + selectedLayers[0].x * camera.scale, top: camera.y + selectedLayers[0].y * camera.scale - 46 }} onPointerDown={(event) => event.stopPropagation()}>
+          <label className="flex items-center gap-1">Fill<input aria-label="Shape fill color" className="size-7" type="color" value={rgbToHex(selectedLayers[0].fill)} onChange={(event) => updateLayer(selectedLayers[0].id, { fill: hexToRgb(event.target.value) })} /></label>
+          <label className="flex items-center gap-1">Border<input aria-label="Shape border color" className="size-7" type="color" value={String(selectedLayers[0].strokeColor ?? rgbToHex(selectedLayers[0].fill))} onChange={(event) => updateLayer(selectedLayers[0].id, { strokeColor: event.target.value })} /></label>
+          <label className="flex items-center gap-1">Width<input aria-label="Shape border width" className="w-16" type="range" min={0} max={12} value={Number(selectedLayers[0].strokeWidth ?? 2)} onChange={(event) => updateLayer(selectedLayers[0].id, { strokeWidth: Number(event.target.value) })} /></label>
+          <label className="flex items-center gap-1">Opacity<input aria-label="Shape fill opacity" className="w-16" type="range" min={0} max={100} value={Number(selectedLayers[0].fillOpacity ?? 0.28) * 100} onChange={(event) => updateLayer(selectedLayers[0].id, { fillOpacity: Number(event.target.value) / 100 })} /></label>
         </div>
       )}
 
@@ -566,7 +623,7 @@ export function Canvas({ boardId }: CanvasProps) {
         onPointerMove={handlePointerMove}
         onPointerUp={finishPointer}
         onPointerCancel={finishPointer}
-        onPointerLeave={() => updateCursor(null)}
+        onPointerLeave={() => { updateCursor(null); setEraserPosition(null); }}
         onWheel={handleWheel}
         onDoubleClick={(event) => {
           const layerId = (event.target as Element).closest("[data-layer-id]")?.getAttribute("data-layer-id");
@@ -590,9 +647,9 @@ export function Canvas({ boardId }: CanvasProps) {
                   rx={Math.abs(layer.width / 2)}
                   ry={Math.abs(layer.height / 2)}
                   fill={fill}
-                  fillOpacity={0.28}
-                  stroke={fill}
-                  strokeWidth={2}
+                  fillOpacity={Number(layer.fillOpacity ?? 0.28)}
+                  stroke={String(layer.strokeColor ?? fill)}
+                  strokeWidth={Number(layer.strokeWidth ?? 2)}
                 />
               );
             }
@@ -658,9 +715,9 @@ export function Canvas({ boardId }: CanvasProps) {
                 height={layer.height}
                 rx={4}
                 fill={fill}
-                fillOpacity={0.28}
-                stroke={fill}
-                strokeWidth={2}
+                fillOpacity={Number(layer.fillOpacity ?? 0.28)}
+                stroke={String(layer.strokeColor ?? fill)}
+                strokeWidth={Number(layer.strokeWidth ?? 2)}
               />
             );
           })}
@@ -741,6 +798,10 @@ export function Canvas({ boardId }: CanvasProps) {
           )}
         </g>
       </svg>
+
+      {tool === "eraser" && eraserPosition && (
+        <div aria-hidden="true" className="pointer-events-none absolute z-40 rounded-full border-2 border-slate-700 bg-white/25 shadow-sm" style={{ left: eraserPosition.x - 14, top: eraserPosition.y - 14, width: 28, height: 28 }} />
+      )}
 
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         {others.map((other) => {
