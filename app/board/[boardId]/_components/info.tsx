@@ -97,6 +97,7 @@ export function Info({ boardId, boardTitle }: InfoProps) {
                 skipBlurSave.current = false;
                 return;
               }
+              setEditing(false);
               if (!pending) void saveTitle();
             }}
             onKeyDown={(event) => {
@@ -107,7 +108,7 @@ export function Info({ boardId, boardTitle }: InfoProps) {
               }
             }}
             aria-label="Board name"
-            className="h-10 w-full border-transparent bg-transparent text-xl font-normal text-slate-800 shadow-none focus-visible:border-amber-300 focus-visible:ring-amber-200 sm:w-60"
+            className="h-10 w-full border-transparent bg-transparent text-base font-normal text-slate-800 shadow-none focus-visible:border-amber-300 focus-visible:ring-amber-200 sm:w-60"
           />
         ) : (
           <Hint label="Click to rename board">
@@ -118,7 +119,7 @@ export function Info({ boardId, boardTitle }: InfoProps) {
                 setEditing(true);
               }}
               aria-label={`Rename board: ${boardTitle}`}
-              className="block max-w-full truncate rounded-md px-1.5 py-2 text-left text-xl font-normal text-slate-700 outline-none transition-colors hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-amber-300"
+              className="block max-w-full truncate rounded-md px-1.5 py-2 text-left text-base font-normal text-slate-700 outline-none transition-colors hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-amber-300"
             >
               {boardTitle}
             </button>

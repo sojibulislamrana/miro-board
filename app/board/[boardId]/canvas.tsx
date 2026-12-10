@@ -322,7 +322,7 @@ export function Canvas({ boardId }: CanvasProps) {
 
     if (editingId) {
       finishEditing();
-      if (!resizeId) {
+      if (!resizeId && event.button !== 1 && !spacePressedRef.current) {
         setMode({ mode: "None" });
         return;
       }
@@ -730,10 +730,10 @@ export function Canvas({ boardId }: CanvasProps) {
     mode.mode === "SelectionNet" || mode.mode === "Inserting"
       ? normalizedBox(mode.origin, mode.current)
       : null;
-  const cursor = spacePressed
-    ? mode.mode === "Panning"
-      ? "grabbing"
-      : "grab"
+  const cursor = mode.mode === "Panning"
+    ? "grabbing"
+    : spacePressed
+      ? "grab"
     : tool === "eraser"
       ? "none"
       : tool === "select"
