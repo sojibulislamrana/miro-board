@@ -1,7 +1,7 @@
 # Board
 
 A real-time collaborative whiteboard for teams. Create boards, sketch ideas, organize work on an infinite canvas, and collaborate in the same room.
-
+<img src="/public/cover.png"/>
 ## Features
 
 - Organization-based teams and board lists
