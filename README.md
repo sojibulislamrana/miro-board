@@ -1,4 +1,4 @@
-# Board
+# Miro-Board
 
 A real-time collaborative whiteboard for teams. Create boards, sketch ideas, organize work on an infinite canvas, and collaborate in the same room.
 
