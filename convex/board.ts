@@ -40,13 +40,33 @@ export const create = mutation({
       throw new Error("Unauthorized");
     }
 
+    let title = args.title.trim() || "Untitled";
+    if (title.toLowerCase() === "untitled") {
+      const boards = await ctx.db
+        .query("boards")
+        .withIndex("by_org", (q) => q.eq("orgId", args.orgId))
+        .collect();
+      const existingNames = new Set(
+        boards
+          .map((board) => board.title.trim().toLowerCase())
+          .filter((name) => /^untitled(?:\s*\(\d+\))?$/.test(name)),
+      );
+
+      title = "Untitled";
+      let suffix = 2;
+      while (existingNames.has(title.toLowerCase())) {
+        title = `Untitled (${suffix})`;
+        suffix += 1;
+      }
+    }
+
     const randomImage = images[Math.floor(Math.random() * images.length)];
 
     const board = await ctx.db.insert("boards", {
-      title: args.title,
+      title,
       orgId: args.orgId,
       authorId: identity.subject,
-      authorName: identity.name!,
+      authorName: identity.name ?? identity.givenName ?? identity.email ?? "User",
       imageUrl: randomImage,
     });
 

@@ -74,9 +74,9 @@ export function Info({ boardId, boardTitle, orgId, svgRef }: InfoProps) {
           <Image
             src="/logo.svg"
             alt=""
-            width={40}
+            width={62}
             height={40}
-            className="size-10 shrink-0"
+            className="shrink-0"
             priority
           />
           <span className="text-xl font-bold tracking-tight">Board</span>
@@ -110,7 +110,10 @@ export function Info({ boardId, boardTitle, orgId, svgRef }: InfoProps) {
               }
             }}
             aria-label="Board name"
-            className="h-10 w-full border-transparent bg-transparent text-base font-normal text-slate-800 shadow-none focus-visible:border-amber-300 focus-visible:ring-amber-200 sm:w-60"
+            className="h-auto min-w-0 max-w-[min(60vw,32rem)] border-transparent bg-transparent px-1.5 py-2 text-base leading-normal font-normal text-slate-700 shadow-none focus-visible:border-amber-300 focus-visible:ring-1 focus-visible:ring-amber-200"
+            style={{
+              width: `min(calc(${Math.max(1, draftTitle.length)}ch + 1.5rem), 60vw, 32rem)`,
+            }}
           />
         ) : (
           <Hint label="Click to rename board">

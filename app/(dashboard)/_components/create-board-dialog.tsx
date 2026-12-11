@@ -32,7 +32,7 @@ export function CreateBoardDialog({
 }: CreateBoardDialogProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState("Untitled");
   const { mutate, pending } = useApiMutation(api.board.create);
 
   const handleCreate = async () => {
@@ -44,7 +44,7 @@ export function CreateBoardDialog({
       });
       toast.success("Board created", { id: toastId });
       setOpen(false);
-      setTitle("");
+      setTitle("Untitled");
       router.push(`/board/${boardId}`);
     } catch {
       toast.error("Could not create board", { id: toastId });
@@ -65,20 +65,20 @@ export function CreateBoardDialog({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
-          if (!nextOpen) setTitle("");
+          setTitle("Untitled");
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Name your board</DialogTitle>
             <DialogDescription>
-              Give your board a name, or leave it blank to use “Untitled”.
+              Edit the suggested name or keep it to create an untitled board.
             </DialogDescription>
           </DialogHeader>
           <Input
             autoFocus
             maxLength={80}
-            placeholder="Untitled"
+            placeholder="Enter board name"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             onKeyDown={(event) => {
