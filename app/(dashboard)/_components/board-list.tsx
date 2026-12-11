@@ -8,6 +8,9 @@ import { api } from "@/convex/_generated/api";
 import { BoardCard } from "./board-card";
 import { NewBoardButton } from "./board-card/new-board-button";
 import { useUser } from "@clerk/nextjs";
+import { useState } from "react";
+import { ArrowDownWideNarrow, ArrowUpWideNarrow } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface BoardListProps {
   orgId: string;
@@ -18,6 +21,7 @@ interface BoardListProps {
 }
 
 export const BoardList = ({ orgId, query }: BoardListProps) => {
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const data = useQuery(api.boards.get, {
     orgId,
     favoritesOnly: query.favorites === "true",
@@ -39,6 +43,14 @@ export const BoardList = ({ orgId, query }: BoardListProps) => {
     );
   }
 
+  const sortedBoards = [...data].sort((first, second) => {
+    const firstActivity = first.lastActivityAt ?? first._creationTime;
+    const secondActivity = second.lastActivityAt ?? second._creationTime;
+    return sortOrder === "newest"
+      ? secondActivity - firstActivity
+      : firstActivity - secondActivity;
+  });
+
   if (!data.length && query.search?.trim()) {
     return <EmptySearch />;
   }
@@ -52,12 +64,33 @@ export const BoardList = ({ orgId, query }: BoardListProps) => {
 
   return (
     <div>
-      <h2 className="text-3xl">
-        {query.favorites ? "Favorites Boards" : "Team Boards"}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl">
+          {query.favorites ? "Favorites Boards" : "Team Boards"}
+        </h2>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            setSortOrder((current) =>
+              current === "newest" ? "oldest" : "newest",
+            )
+          }
+          aria-label={`Change sort order to ${sortOrder === "newest" ? "oldest to newest" : "newest to oldest"}`}
+          title={`Current order: ${sortOrder === "newest" ? "newest to oldest" : "oldest to newest"}`}
+        >
+          {sortOrder === "newest" ? (
+            <ArrowDownWideNarrow aria-hidden="true" />
+          ) : (
+            <ArrowUpWideNarrow aria-hidden="true" />
+          )}
+          {sortOrder === "newest" ? "Newest to oldest" : "Oldest to newest"}
+        </Button>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-5 mt-8 pb-10">
         {query.favorites !== "true" && <NewBoardButton orgId={orgId} />}
-        {data?.map((board, index) => (
+        {sortedBoards.map((board, index) => (
           <BoardCard
             key={board._id}
             id={board._id}

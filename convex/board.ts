@@ -68,6 +68,7 @@ export const create = mutation({
       authorId: identity.subject,
       authorName: identity.name ?? identity.givenName ?? identity.email ?? "User",
       imageUrl: randomImage,
+      lastActivityAt: Date.now(),
     });
 
     return board;
@@ -88,7 +89,25 @@ export const rename = mutation({
       throw new Error("Board name must be 80 characters or fewer");
     }
 
-    await ctx.db.patch(boardId, { title: trimmedTitle });
+    await ctx.db.patch(boardId, {
+      title: trimmedTitle,
+      lastActivityAt: Date.now(),
+    });
+  },
+});
+
+export const recordActivity = mutation({
+  args: {
+    boardId: v.id("boards"),
+  },
+  handler: async (ctx, { boardId }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    const board = await ctx.db.get(boardId);
+    if (!board) throw new Error("Board not found");
+
+    await ctx.db.patch(boardId, { lastActivityAt: Date.now() });
   },
 });
 
