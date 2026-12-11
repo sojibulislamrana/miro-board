@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useQuery } from "convex/react";
+import { useMutation as useConvexMutation, useQuery } from "convex/react";
 import {
   rgbToCss,
   type Camera,
@@ -171,6 +171,26 @@ export function Canvas({ boardId }: CanvasProps) {
   const spacePressedRef = useRef(false);
   const cursorFrame = useRef<number | null>(null);
   const pendingCursor = useRef<Point | null>(null);
+  const activityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordActivity = useConvexMutation(api.board.recordActivity);
+  const scheduleActivityUpdate = useCallback(() => {
+    if (activityTimer.current) clearTimeout(activityTimer.current);
+    activityTimer.current = setTimeout(() => {
+      activityTimer.current = null;
+      void recordActivity({ boardId: boardId as Id<"boards"> }).catch(() => {});
+    }, 750);
+  }, [boardId, recordActivity]);
+
+  useEffect(() => {
+    void recordActivity({ boardId: boardId as Id<"boards"> }).catch(() => {});
+    return () => {
+      if (activityTimer.current) {
+        clearTimeout(activityTimer.current);
+        void recordActivity({ boardId: boardId as Id<"boards"> }).catch(() => {});
+      }
+      activityTimer.current = null;
+    };
+  }, [boardId, recordActivity]);
 
   const layers = useStorage((root) => root.layers);
   const others = useOthers();
@@ -180,12 +200,27 @@ export function Canvas({ boardId }: CanvasProps) {
   const redo = useRedo();
   const canUndo = useCanUndo();
   const canRedo = useCanRedo();
+  const undoAndRecordActivity = useCallback(() => {
+    undo();
+    scheduleActivityUpdate();
+  }, [scheduleActivityUpdate, undo]);
+  const redoAndRecordActivity = useCallback(() => {
+    redo();
+    scheduleActivityUpdate();
+  }, [redo, scheduleActivityUpdate]);
 
-  const addLayer = useMutation(({ storage }, layer: CanvasLayer) => {
+  const addLayerMutation = useMutation(({ storage }, layer: CanvasLayer) => {
     storage.get("layers").push(new LiveObject(layer));
   }, []);
+  const addLayer = useCallback(
+    (layer: CanvasLayer) => {
+      addLayerMutation(layer);
+      scheduleActivityUpdate();
+    },
+    [addLayerMutation, scheduleActivityUpdate],
+  );
 
-  const updateLayer = useMutation(
+  const updateLayerMutation = useMutation(
     ({ storage }, layerId: string, updates: Partial<CanvasLayer>) => {
       const liveLayers = storage.get("layers");
       for (let index = 0; index < liveLayers.length; index++) {
@@ -226,16 +261,30 @@ export function Canvas({ boardId }: CanvasProps) {
     },
     [],
   );
+  const updateLayer = useCallback(
+    (layerId: string, updates: Partial<CanvasLayer>) => {
+      updateLayerMutation(layerId, updates);
+      scheduleActivityUpdate();
+    },
+    [scheduleActivityUpdate, updateLayerMutation],
+  );
 
-  const deleteLayers = useMutation(({ storage }, ids: string[]) => {
+  const deleteLayersMutation = useMutation(({ storage }, ids: string[]) => {
     const liveLayers = storage.get("layers");
     for (let index = liveLayers.length - 1; index >= 0; index--) {
       if (ids.includes(String(liveLayers.get(index)?.get("id"))))
         liveLayers.delete(index);
     }
   }, []);
+  const deleteLayers = useCallback(
+    (ids: string[]) => {
+      deleteLayersMutation(ids);
+      scheduleActivityUpdate();
+    },
+    [deleteLayersMutation, scheduleActivityUpdate],
+  );
 
-  const reorderLayer = useMutation(
+  const reorderLayerMutation = useMutation(
     ({ storage }, layerId: string, edge: "front" | "back") => {
       const liveLayers = storage.get("layers");
       const index = Array.from({ length: liveLayers.length }, (_, current) => current)
@@ -244,6 +293,13 @@ export function Canvas({ boardId }: CanvasProps) {
         liveLayers.move(index, edge === "front" ? liveLayers.length - 1 : 0);
     },
     [],
+  );
+  const reorderLayer = useCallback(
+    (layerId: string, edge: "front" | "back") => {
+      reorderLayerMutation(layerId, edge);
+      scheduleActivityUpdate();
+    },
+    [reorderLayerMutation, scheduleActivityUpdate],
   );
 
   const textTool = useTextTool(layers, updateLayer, deleteLayers, (id) => setSelectedIds([id]), camera.scale);
@@ -632,8 +688,9 @@ export function Canvas({ boardId }: CanvasProps) {
       } else if (event.ctrlKey || event.metaKey) {
         if (!["z", "y", "a", "d"].includes(key)) return;
         event.preventDefault();
-        if (key === "z") (event.shiftKey ? redo : undo)();
-        if (key === "y") redo();
+        if (key === "z")
+          (event.shiftKey ? redoAndRecordActivity : undoAndRecordActivity)();
+        if (key === "y") redoAndRecordActivity();
         if (key === "a") {
           changeTool("select");
           setSelectedIds(layers.map((layer) => layer.id));
@@ -781,8 +838,8 @@ export function Canvas({ boardId }: CanvasProps) {
         onToolChange={changeTool}
         canUndo={canUndo}
         canRedo={canRedo}
-        onUndo={undo}
-        onRedo={redo}
+        onUndo={undoAndRecordActivity}
+        onRedo={redoAndRecordActivity}
         onEraser={() => changeTool("eraser")}
         penColor={penColor}
         penWidth={penWidth}
