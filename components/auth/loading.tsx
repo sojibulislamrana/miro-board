@@ -10,10 +10,10 @@ export const Loading = () => {
       <Image
         src="/logo.svg"
         alt="Miro logo"
-        height={120}
         width={120}
+        height={77}
         priority
-        className="w-auto animate-pulse duration-700 ease-in-out"
+        className="animate-pulse duration-700 ease-in-out"
       />
     </div>
   );

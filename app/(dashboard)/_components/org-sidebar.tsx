@@ -15,7 +15,7 @@ export const OrgSidebar = () => {
     <div className="hidden lg:flex flex-col space-y-6 w-51.5 pl-5 pt-5 ">
       <Link href="/">
         <div className="flex items-center gap-x-2">
-          <Image src="logo.svg" height={60} width={60} alt="logo" />
+          <Image src="/logo.svg" height={39} width={60} alt="logo" />
           <span className="font-semibold text-2xl">
             Board
           </span>

@@ -6,6 +6,8 @@ interface CanvasProps {
   params: Promise<{ boardId: string }>;
 }
 
+export const instant = false;
+
 export default async function BoardPage({ params }: CanvasProps) {
   const { boardId } = await params;
   return (

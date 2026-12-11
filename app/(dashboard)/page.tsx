@@ -1,9 +1,4 @@
-"use client";
-
-import { use } from "react";
-import { useOrganization } from "@clerk/nextjs";
-import { EmptyOrg } from "./_components/empty-org";
-import { BoardList } from "./_components/board-list";
+import { DashboardPageContent } from "./_components/dashboard-page-content";
 
 interface DashboardPageProps {
   searchParams: Promise<{
@@ -12,18 +7,10 @@ interface DashboardPageProps {
   }>;
 }
 
-const DashboardPage = ({ searchParams }: DashboardPageProps) => {
-  const { organization } = useOrganization();
-  const query = use(searchParams);
-  return (
-    <div className="min-h-[calc(100dvh-80px)] p-4 sm:p-6">
-      {!organization ? (
-        <EmptyOrg />
-      ) : (
-        <BoardList orgId={organization.id} query={query} />
-      )}
-    </div>
-  );
-};
+// This route depends on the signed-in Clerk organization and live search params.
+// It cannot provide a meaningful static shell for instant-navigation validation.
+export const instant = false;
 
-export default DashboardPage;
+export default function DashboardPage({ searchParams }: DashboardPageProps) {
+  return <DashboardPageContent searchParams={searchParams} />;
+}

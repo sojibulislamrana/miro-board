@@ -20,6 +20,7 @@ interface BoardCardProps {
   isFavorite: boolean;
   createdAt: number;
   imageUrl: string;
+  eagerImage?: boolean;
 }
 export const BoardCard = ({
   id,
@@ -30,6 +31,7 @@ export const BoardCard = ({
   isFavorite,
   createdAt,
   imageUrl,
+  eagerImage = false,
 }: BoardCardProps) => {
   const { mutate: favourite, pending: favouriting } = useApiMutation(api.board.favourite);
   const { mutate: unfavourite, pending: unfavouriting } = useApiMutation(api.board.unfavourite);
@@ -57,6 +59,9 @@ export const BoardCard = ({
             src={imageUrl}
             alt={`${title} board`}
             fill
+            loading={eagerImage ? "eager" : "lazy"}
+            fetchPriority={eagerImage ? "high" : "auto"}
+            sizes="(max-width: 640px) 100vw, (max-width: 768px) 50vw, (max-width: 1280px) 25vw, (max-width: 1536px) 20vw, 16.7vw"
             className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
           />
           <Overlay />
